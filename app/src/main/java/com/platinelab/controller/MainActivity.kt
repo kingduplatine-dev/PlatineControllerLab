@@ -2,8 +2,12 @@ package com.platinelab.controller
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
@@ -45,12 +49,40 @@ class MainActivity : Activity() {
                 ): android.webkit.WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)
                 }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    Log.i("PlatineWebView", "PAGE_FINISHED url=$url title=${view.title}")
+                    super.onPageFinished(view, url)
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
+                ) {
+                    Log.e("PlatineWebView", "LOAD_ERROR url=${request.url} code=${error.errorCode} description=${error.description}")
+                    super.onReceivedError(view, request, error)
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: android.webkit.RenderProcessGoneDetail
+                ): Boolean {
+                    Log.e("PlatineWebView", "RENDERER_GONE crashed=${detail.didCrash()} priority=${detail.rendererPriorityAtExit()}")
+                    return super.onRenderProcessGone(view, detail)
+                }
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    Log.i("PlatineWebConsole", "${message.message()} -- line ${message.lineNumber()} of ${message.sourceId()}")
+                    return true
+                }
+            }
         }
         hidBridge = AndroidHidBridge(this, webView)
         webView.addJavascriptInterface(hidBridge, "AndroidHidBridge")
         setContentView(webView)
+        Log.i("PlatineWebView", "LOADING_LOCAL_PAGE")
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
 
