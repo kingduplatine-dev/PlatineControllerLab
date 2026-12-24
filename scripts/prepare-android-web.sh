@@ -30,3 +30,4 @@ PY
 mkdir -p app/src/main/assets/www
 cp -a "$WORK_DIR/dist/." app/src/main/assets/www/
 cp "$WORK_DIR/android-hid-bridge.js" app/src/main/assets/www/android-hid-bridge.js
+cp "$WORK_DIR/mobile.css" app/src/main/assets/www/mobile.css
