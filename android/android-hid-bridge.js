@@ -1,0 +1,128 @@
+/* Android USB-HID compatibility layer for the upstream DualShock Calibration GUI.
+ * The original application continues to own its UI and controller protocol.
+ */
+(() => {
+  if (!window.AndroidHidBridge) return;
+
+  let currentDevice = null;
+  let resolveRequest = null;
+  let rejectRequest = null;
+  const listeners = new Map();
+
+  const featureIds = [0x09, 0x20, 0x22, 0x80, 0x81, 0x82, 0x83];
+  const featureReports = featureIds.map(reportId => ({
+    reportId,
+    items: [{ reportCount: 63 }]
+  }));
+
+  class AndroidHidDevice {
+    constructor(info) {
+      this.vendorId = Number(info.vendorId);
+      this.productId = Number(info.productId);
+      this.productName = info.productName || "PlayStation Controller";
+      this.manufacturerName = info.manufacturerName || "Sony";
+      this.opened = false;
+      this.oninputreport = null;
+      this.collections = [{ featureReports }];
+    }
+
+    async open() {
+      if (!window.AndroidHidBridge.openDevice()) throw new Error("تعذر فتح واجهة USB HID");
+      this.opened = true;
+    }
+
+    async close() {
+      window.AndroidHidBridge.closeDevice();
+      this.opened = false;
+    }
+
+    async sendFeatureReport(reportId, data) {
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      const encoded = btoa(String.fromCharCode(...bytes));
+      if (!window.AndroidHidBridge.sendFeatureReport(reportId, encoded))
+        throw new Error("فشل إرسال HID feature report 0x" + reportId.toString(16));
+    }
+
+    async receiveFeatureReport(reportId) {
+      const encoded = window.AndroidHidBridge.receiveFeatureReport(reportId);
+      if (!encoded) throw new Error("لم تصل استجابة feature report 0x" + reportId.toString(16));
+      const raw = atob(encoded);
+      const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+      return new DataView(bytes.buffer);
+    }
+
+    async sendReport(reportId, data) {
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      const encoded = btoa(String.fromCharCode(...bytes));
+      if (!window.AndroidHidBridge.sendOutputReport(reportId, encoded))
+        throw new Error("فشل إرسال HID output report 0x" + reportId.toString(16));
+    }
+  }
+
+  window.__resolveAndroidHidDevice = json => {
+    if (!resolveRequest) return;
+    try {
+      const info = JSON.parse(json);
+      currentDevice = new AndroidHidDevice(info);
+      resolveRequest([currentDevice]);
+    } catch (error) {
+      rejectRequest?.(error);
+    }
+    resolveRequest = null;
+    rejectRequest = null;
+  };
+
+  window.__rejectAndroidHidDevice = message => {
+    rejectRequest?.(new Error(message || "USB permission denied"));
+    resolveRequest = null;
+    rejectRequest = null;
+  };
+
+  window.__androidHidInput = (reportId, payloadBase64) => {
+    if (!currentDevice || !currentDevice.opened || typeof currentDevice.oninputreport !== "function") return;
+    const raw = atob(payloadBase64);
+    const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+    currentDevice.oninputreport({
+      device: currentDevice,
+      reportId,
+      data: new DataView(bytes.buffer)
+    });
+  };
+
+  window.__androidHidDisconnected = () => {
+    if (currentDevice) {
+      currentDevice.opened = false;
+      currentDevice.oninputreport = null;
+    }
+    for (const callback of listeners.get("disconnect") || []) callback({ device: currentDevice });
+    currentDevice = null;
+  };
+
+  const androidHid = {
+    async getDevices() {
+      return currentDevice ? [currentDevice] : [];
+    },
+    requestDevice() {
+      if (resolveRequest) return Promise.reject(new Error("USB permission request already pending"));
+      return new Promise((resolve, reject) => {
+        resolveRequest = resolve;
+        rejectRequest = reject;
+        window.AndroidHidBridge.requestDevice();
+      });
+    },
+    addEventListener(type, callback) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(callback);
+    },
+    removeEventListener(type, callback) {
+      const list = listeners.get(type) || [];
+      listeners.set(type, list.filter(item => item !== callback));
+    }
+  };
+
+  try {
+    Object.defineProperty(navigator, "hid", { configurable: true, value: androidHid });
+  } catch (_) {
+    navigator.hid = androidHid;
+  }
+})();

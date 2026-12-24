@@ -2,7 +2,7 @@ name: Platine Controller Lab - Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, android-port ]
 permissions:
   contents: read
   actions: read
@@ -11,6 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare original calibration GUI
+        run: bash scripts/prepare-android-web.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,5 +27,5 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: PlatineControllerLab-debug-apk
+          name: PlatineControllerLab-android-port-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
