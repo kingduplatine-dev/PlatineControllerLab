@@ -12,7 +12,7 @@
   const featureIds = [0x09, 0x20, 0x22, 0x80, 0x81, 0x82, 0x83];
   const featureReports = featureIds.map(reportId => ({
     reportId,
-    items: [{ reportCount: 63 }]
+    items: [{ reportCount: 64 }]
   }));
 
   class AndroidHidDevice {
