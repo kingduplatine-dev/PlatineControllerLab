@@ -1,228 +1,312 @@
-/* Phone layout tuning for Redmi 9 / narrow Android screens. Keeps upstream UI and controls intact. */
+/* Platine Controller Lab — native-sized Android phone layout.
+   Keep upstream IDs/actions intact; this stylesheet only changes presentation. */
+:root {
+  color-scheme: dark;
+  --pl-bg: #090d16;
+  --pl-panel: #111827;
+  --pl-panel-2: #172235;
+  --pl-line: rgba(148,163,184,.18);
+  --pl-text: #e8eef8;
+  --pl-muted: #9aa9bd;
+  --pl-accent: #4f8cff;
+  --pl-radius: 16px;
+}
+* { box-sizing: border-box; }
 html, body {
-  width: 100%;
+  width: 100% !important;
   min-width: 0 !important;
-  overflow-x: hidden;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-x: none;
 }
 body {
+  margin: 0;
+  padding: 0 0 max(18px, env(safe-area-inset-bottom));
+  background: var(--pl-bg);
+  color: var(--pl-text);
   font-size: 14px;
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  line-height: 1.45;
 }
-.container, .container-fluid, .row, [class*="col-"] {
+img, svg, canvas, video { max-width: 100%; }
+.container, .container-fluid, #mainmenu, .row,
+[class*="col-"], .tab-content, .tab-pane {
   min-width: 0 !important;
-  max-width: 100%;
+  max-width: 100% !important;
 }
-.container {
-  padding-left: 10px !important;
-  padding-right: 10px !important;
+.container { padding-left: 12px !important; padding-right: 12px !important; }
+.row { --bs-gutter-x: 12px; }
+p { overflow-wrap: anywhere; }
+pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
+hr { border-color: var(--pl-line); opacity: 1; margin: 16px 0; }
+
+/* Compact app header */
+.navbar {
+  position: relative;
+  z-index: 20;
+  min-height: 54px;
+  padding: 8px 12px !important;
+  background: #101827 !important;
+  border-bottom: 1px solid var(--pl-line);
 }
-.navbar .container-fluid {
-  flex-wrap: wrap;
-  gap: 6px;
-}
+.navbar .container-fluid { display:flex; flex-wrap:wrap; gap:8px; padding:0 !important; }
 .navbar-brand {
-  max-width: calc(100vw - 100px);
-  overflow-wrap: anywhere;
+  max-width: calc(100vw - 112px);
+  margin: 0;
+  color: var(--pl-text) !important;
+  font-size: 15px !important;
+  font-weight: 750;
+  line-height: 1.2;
   white-space: normal;
-  font-size: 1rem;
+  overflow-wrap: anywhere;
 }
-#mainmenu { padding-left: 0 !important; padding-right: 0 !important; }
+.navbar-toggler { padding: 5px 8px; border-color: var(--pl-line); }
+.navbar-collapse { flex-basis:100%; }
+.navbar-nav { gap: 4px; }
+#colorModeSwitch { min-height: 22px; }
+.navbar .form-check { min-height: auto; }
+
+/* Connection panel */
+#missinghid { display:none !important; }
+#offlinebar, #onlinebar {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:10px;
+  width:100%;
+  margin:12px 0;
+  padding:14px !important;
+  background:linear-gradient(145deg,#142238,#101827);
+  border:1px solid rgba(79,140,255,.28);
+  border-radius:var(--pl-radius);
+  box-shadow:0 8px 24px rgba(0,0,0,.16);
+}
+#offlinebar p, #onlinebar p { margin:0; line-height:1.5; }
+#btnconnect {
+  display:block !important;
+  width:100% !important;
+  min-height:50px !important;
+  margin:0 !important;
+  border:0 !important;
+  border-radius:12px !important;
+  background:var(--pl-accent) !important;
+  color:#fff !important;
+  font-size:16px;
+  font-weight:750;
+  box-shadow:0 5px 14px rgba(79,140,255,.22);
+}
+#offlinebar br, #onlinebar br { display:none; }
+#onlinebar > .row { display:flex; flex-direction:column; gap:6px; margin:0; }
+#onlinebar > .row > div { width:100%; padding:0; }
+#onlinebar .hstack { flex-wrap:wrap; gap:6px; }
+#d-bat { text-align:left !important; color:var(--pl-muted); }
+#onlinebar > .btn { width:100%; }
+
+/* Main navigation: touch-friendly horizontal tabs */
+#mainmenu { padding:0 !important; margin:0 auto; }
 #mainTabs {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  display:flex;
+  flex-wrap:nowrap;
+  gap:7px;
+  width:100%;
+  margin:0 0 14px !important;
+  padding:5px 2px 9px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  border:0;
+  border-bottom:1px solid var(--pl-line);
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
 }
-#mainTabs .nav-link { white-space: nowrap; padding: .55rem .7rem; }
-.card, .modal-content { max-width: 100%; }
-.card-body { padding: .8rem; }
-.btn, .form-control, .form-select, .form-check-input {
-  min-height: 42px;
+#mainTabs::-webkit-scrollbar { display:none; }
+#mainTabs .nav-item { flex:0 0 auto; }
+#mainTabs .nav-link {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  padding:9px 14px !important;
+  border:1px solid var(--pl-line) !important;
+  border-radius:999px !important;
+  background:#121c2c;
+  color:#b8c6d9;
+  font-size:13px;
+  font-weight:650;
+  white-space:nowrap;
 }
-.btn { white-space: normal; }
-#controller-svg-container, #controller-svg-placeholder {
-  max-width: 100%;
-  overflow: hidden;
+#mainTabs .nav-link.active {
+  color:#fff !important;
+  background:#2457a6 !important;
+  border-color:#397ce0 !important;
+  box-shadow:0 4px 12px rgba(37,99,235,.2);
 }
+.tab-content { width:100%; overflow:visible; }
+
+/* Consistent cards and spacing */
+.card {
+  width:100%;
+  max-width:100%;
+  margin:0 0 12px;
+  overflow:hidden;
+  color:var(--pl-text);
+  background:var(--pl-panel);
+  border:1px solid var(--pl-line);
+  border-radius:var(--pl-radius);
+  box-shadow:0 7px 22px rgba(0,0,0,.12);
+}
+.card-header {
+  padding:13px 14px !important;
+  background:var(--pl-panel-2);
+  border-bottom:1px solid var(--pl-line);
+  color:#eaf1fb;
+  font-size:14px;
+  font-weight:750;
+}
+.card-body { padding:14px !important; }
+.card-body .row { margin-left:0; margin-right:0; }
+#fwinfo { padding:8px 0 !important; margin:0; }
+#infoshowall { padding:8px 0 !important; margin:0; }
+#infoshowall .btn { width:100%; }
+#controller-content > .row {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  margin:0;
+}
+#controller-content > .row > [class*="col-"] {
+  flex:0 0 100%;
+  width:100%;
+  max-width:100%;
+  min-width:0 !important;
+  padding:0;
+}
+#controller-content > .row > [style*="min-width"] { min-width:0 !important; }
+#controller-content .vstack { min-width:0 !important; padding:0 !important; gap:10px !important; }
+#controller-svg-container { margin:0 !important; padding:8px 0; overflow:hidden; }
+#controller-svg-placeholder { width:100%; overflow:hidden; }
 #controller-svg-placeholder svg {
-  display: block;
-  width: 100% !important;
-  height: auto !important;
-  max-width: 100%;
+  display:block;
+  width:min(100%, 360px) !important;
+  height:auto !important;
+  max-height:32vh;
+  margin:0 auto;
 }
-.modal {
-  padding-left: 8px !important;
-  padding-right: 8px !important;
+#stickCanvas {
+  display:block;
+  width:min(100%, 300px) !important;
+  height:auto !important;
+  margin:0 auto;
 }
+#quick-tests-div { display:flex; justify-content:stretch !important; margin:0; }
+#quick-tests-div .btn { width:100%; }
+#quick-center-calib-group, #range-calib-group {
+  display:flex;
+  width:100%;
+  min-width:0;
+  flex-wrap:nowrap;
+}
+#quick-center-calib-group .btn, #range-calib-group .btn { min-width:0; }
+#quick-center-calib-group .btn:first-child,
+#range-calib-group .btn:first-child { flex:1 1 auto; }
+#quick-center-calib-group .dropdown-menu,
+#range-calib-group .dropdown-menu {
+  min-width:min(260px, calc(100vw - 32px));
+  max-width:calc(100vw - 24px);
+  padding:6px;
+  background:#182438;
+  border:1px solid var(--pl-line);
+  border-radius:12px;
+  box-shadow:0 12px 30px rgba(0,0,0,.35);
+}
+.dropdown-item { padding:11px 12px; color:var(--pl-text); white-space:normal; border-radius:8px; }
+.dropdown-item:active, .dropdown-item:focus { background:#2457a6; color:white; }
+#ds5finetune, #savechanges, #restore-calibration-btn, #resetBtn,
+#four-step-center-calib {
+  display:block;
+  width:100%;
+  min-height:48px;
+  border-radius:12px;
+  font-weight:700;
+}
+.btn {
+  min-height:44px;
+  padding:10px 13px;
+  border-radius:10px;
+  font-size:14px;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.btn-group > .btn { min-height:44px; }
+.form-control, .form-select, .form-check-input { min-height:44px; }
+.btn:focus-visible, .nav-link:focus-visible, .form-control:focus-visible {
+  outline:2px solid #76aaff;
+  outline-offset:2px;
+}
+
+/* Joystick values and display mode */
+#stick-item-rx, #stick-item-ry { min-width:0 !important; }
+#controller-content .hstack { gap:4px; }
+#controller-content .hstack > .vstack { flex:1 1 0; min-width:0; }
+#controller-content pre {
+  min-width:0 !important;
+  margin:4px 0 8px;
+  padding:6px 2px;
+  color:#b9d4ff;
+  background:#0b1422;
+  border:1px solid var(--pl-line);
+  border-radius:8px;
+  font-size:12px;
+}
+#controller-content [aria-label="Display mode options"] {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:5px;
+  width:100%;
+}
+#controller-content [aria-label="Display mode options"] .btn { flex:1 1 auto; }
+
+/* Modals, diagnostics and long data */
+.modal { padding:8px !important; }
 .modal-dialog {
-  width: auto;
-  max-width: 100%;
-  margin: .5rem auto;
+  width:auto;
+  max-width:100% !important;
+  margin:8px auto;
 }
 .modal-content {
-  max-height: calc(100dvh - 1rem);
-  overflow: auto;
+  max-height:calc(100dvh - 24px);
+  overflow:auto;
+  color:var(--pl-text);
+  background:#111b2a;
+  border:1px solid var(--pl-line);
+  border-radius:16px;
 }
-.modal-body {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+.modal-header, .modal-footer { border-color:var(--pl-line); }
+.modal-body { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.alert, .toast, .popover, .tooltip {
+  max-width:calc(100vw - 24px);
+  overflow-wrap:anywhere;
 }
-pre, code, table { max-width: 100%; }
-.table-responsive { overflow-x: auto; }
-@media (max-width: 600px) {
-  body { font-size: 13px; }
-  .container { padding-left: 8px !important; padding-right: 8px !important; }
-  .navbar { padding: .35rem .5rem; }
-  .navbar .container-fluid { padding-left: 0; padding-right: 0; }
-  .navbar-brand { font-size: .92rem; }
-  .card-header { padding: .65rem .75rem; }
-  .card-body { padding: .65rem; }
-  #onlinebar .row { display: flex; flex-wrap: wrap; }
-  #onlinebar .row > div { width: 100%; }
-  #d-bat { text-align: left !important; }
-  #quick-tests-div { justify-content: stretch !important; }
-  #quick-tests-div .btn { width: 100%; }
-  .vstack .btn-group { width: 100%; }
-  .modal-dialog { margin: .25rem auto; }
+.table-responsive { max-width:100%; overflow-x:auto; }
+table { max-width:100%; }
+#android-usb-diagnostics, #android-usb-copy {
+  right:max(8px, env(safe-area-inset-right)) !important;
+  bottom:max(8px, env(safe-area-inset-bottom)) !important;
+  max-width:calc(100vw - 16px);
 }
-@media (max-width: 380px) {
-  #mainTabs .nav-link { padding: .45rem .5rem; font-size: .82rem; }
-  .btn { padding: .45rem .6rem; }
+#android-usb-copy { bottom:max(54px, calc(env(safe-area-inset-bottom) + 46px)) !important; }
+
+@media (min-width:768px) {
+  body { font-size:15px; }
+  #controller-content > .row { flex-direction:row; }
+  #controller-content > .row > [class*="col-"] { flex:0 0 50%; width:50%; }
 }
-
-@media (max-width: 767.98px) {
-  #controller-content > .row { display: flex; flex-direction: column; }
-  #controller-content > .row > [class*="col-"] { width: 100%; max-width: 100%; flex: 0 0 100%; }
-  #controller-content > .row > [style*="min-width"] { min-width: 0 !important; }
-  #controller-svg-container { margin-left: 0 !important; margin-right: 0 !important; }
-  #stickCanvas { max-width: 100%; height: auto; }
-  #quick-center-calib-group, #range-calib-group { flex-wrap: nowrap; }
+@media (max-width:380px) {
+  .container { padding-left:9px !important; padding-right:9px !important; }
+  .navbar-brand { font-size:13px !important; }
+  #mainTabs .nav-link { padding:8px 11px !important; font-size:12px; }
+  .card-body { padding:11px !important; }
+  .btn { padding:9px 10px; font-size:13px; }
+  #controller-content pre { font-size:11px; }
 }
-
-
-/* Android phone usability fixes: keep the connection action visible and prevent
-   the informational warning from covering the page on short screens. */
-@media (max-width: 767.98px) {
-  html, body {
-    min-height: 100%;
-    overflow-x: clip !important;
-  }
-
-  /* The upstream unsupported-browser notice is not applicable to our native
-     Android HID bridge. If displayed, keep it in document flow, never floating
-     over the Connect button or calibration controls. */
-  #missinghid {
-    position: static !important;
-    inset: auto !important;
-    display: none !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: 0 !important;
-    margin: .5rem 0 !important;
-    z-index: auto !important;
-  }
-
-  #offlinebar {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: .65rem;
-    width: 100%;
-    padding: .85rem !important;
-    margin: .5rem 0 1rem;
-    border: 1px solid var(--bs-border-color);
-    border-radius: .75rem;
-    background: var(--bs-tertiary-bg);
-  }
-  #offlinebar p {
-    margin: 0;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-  }
-  #btnconnect {
-    display: block !important;
-    position: relative !important;
-    width: 100% !important;
-    min-height: 50px !important;
-    margin: .15rem 0 !important;
-    font-size: 1rem;
-    font-weight: 600;
-    z-index: 2;
-  }
-  #offlinebar br { display: none; }
-
-  #onlinebar {
-    width: 100%;
-    padding: .75rem !important;
-    border: 1px solid var(--bs-border-color);
-    border-radius: .75rem;
-  }
-  #onlinebar > .btn { width: 100%; }
-
-  #mainmenu {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
-  #controller-content > .row {
-    margin-left: 0;
-    margin-right: 0;
-  }
-  #controller-content .vstack {
-    min-width: 0 !important;
-  }
-  #quick-center-calib-group,
-  #range-calib-group {
-    width: 100%;
-    min-width: 0;
-  }
-  #quick-center-calib-group .btn,
-  #range-calib-group .btn {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  #savechanges, #restore-calibration-btn, #resetBtn, #ds5finetune {
-    width: 100%;
-  }
-
-  /* Keep warning/info cards readable without obscuring the page. */
-  .alert, .toast, .popover, .tooltip {
-    max-width: calc(100vw - 24px);
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 420px) {
-  .navbar-brand {
-    max-width: calc(100vw - 82px);
-    font-size: .88rem !important;
-    line-height: 1.2;
-  }
-  .navbar .container-fluid { align-items: center; }
-  #mainTabs {
-    margin-left: -2px;
-    margin-right: -2px;
-  }
-  #mainTabs .nav-link {
-    padding: .5rem .55rem !important;
-    font-size: .78rem;
-  }
-  #stickCanvas {
-    width: min(300px, calc(100vw - 64px)) !important;
-    height: auto !important;
-  }
-  #controller-svg-placeholder svg {
-    max-height: 34vh;
-  }
-}
-
-/* Never let the floating USB diagnostics controls cover app actions. */
-#android-usb-diagnostics,
-#android-usb-copy {
-  right: max(8px, env(safe-area-inset-right)) !important;
-  bottom: max(8px, env(safe-area-inset-bottom)) !important;
-}
-#android-usb-copy { bottom: max(52px, calc(env(safe-area-inset-bottom) + 44px)) !important; }
