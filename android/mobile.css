@@ -310,3 +310,31 @@ table { max-width:100%; }
   .btn { padding:9px 10px; font-size:13px; }
   #controller-content pre { font-size:11px; }
 }
+
+/* Android app mode: remove desktop/community chrome and keep the connection action unobstructed. */
+@media (max-width: 767.98px) {
+  /* No desktop footer, donation links, Discord, or floating drift explainer in the app. */
+  body > footer, footer, #aboutdrift { display:none !important; }
+  /* FAQ is desktop help content; keep the language selector available. */
+  #navbarNavDropdown .navbar-nav > .nav-item:first-child { display:none !important; }
+  /* The unsupported-WebHID notice is irrelevant to the native USB bridge. */
+  #missinghid { display:none !important; }
+  /* Remove the long computer-oriented instruction above the main Connect action. */
+  #offlinebar > p { display:none !important; }
+  #offlinebar { padding:12px !important; margin:10px 0 14px !important; }
+  #btnconnect { min-height:56px !important; font-size:17px !important; }
+  /* Alerts stay in the page flow instead of floating over Connect or calibration. */
+  body > .container-fluid.fixed-bottom {
+    position:static !important;
+    inset:auto !important;
+    padding:0 8px !important;
+    margin:8px 0 0 !important;
+  }
+  #alert-container { margin:0 !important; }
+  /* Keep debug and stats out of the primary phone workflow. */
+  #debug-tab, #stats-tab { display:none !important; }
+  #mainTabs { gap:6px; }
+  #mainTabs .nav-link { min-height:44px; }
+  /* Prevent fixed/absolute content from stealing taps near the bottom edge. */
+  #aboutdrift, footer { pointer-events:none !important; }
+}
