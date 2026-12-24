@@ -34,7 +34,6 @@
     async close() {
       window.AndroidHidBridge.closeDevice();
       this.opened = false;
-      if (currentDevice === this) currentDevice = null;
     }
 
     async sendFeatureReport(reportId, data) {
