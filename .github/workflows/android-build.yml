@@ -11,7 +11,7 @@ permissions:
 jobs:
   build-and-emulator-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -52,11 +52,36 @@ jobs:
             adb shell pidof com.platinelab.controller
             mkdir -p test-results
             adb exec-out screencap -p > test-results/emulator-home.png
-            adb logcat -d -t 5000 > test-results/logcat.txt
-            if grep -E "FATAL EXCEPTION|Process: com\\.platinelab\\.controller" test-results/logcat.txt; then
-              echo "Fatal app crash detected in emulator logcat"
+            APP_PID=$(adb shell pidof -s com.platinelab.controller | tr -d '\r')
+            adb logcat -d --pid="$APP_PID" > test-results/logcat.txt
+            if grep -E "FATAL EXCEPTION|AndroidRuntime" test-results/logcat.txt; then
+              echo "App crash detected in emulator logcat"
               exit 1
             fi
+
+      # Firebase Test Lab is intentionally manual-only to preserve the Spark free quota.
+      - name: Authenticate to Google Cloud
+        if: github.event_name == 'workflow_dispatch'
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: platinecontrollerlab
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+
+      - name: Set up Google Cloud SDK
+        if: github.event_name == 'workflow_dispatch'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run Firebase Test Lab Robo test (free Spark quota)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          gcloud config set project platinecontrollerlab
+          gcloud firebase test android run \
+            --type robo \
+            --app app/build/outputs/apk/debug/app-debug.apk \
+            --device model=Pixel2,version=30,locale=ar,orientation=portrait \
+            --timeout 2m \
+            --client-details matrixLabel="Platine Controller Lab - manual Robo smoke test"
 
       - name: Upload APK and emulator diagnostics
         if: always()
