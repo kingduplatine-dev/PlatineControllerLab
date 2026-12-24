@@ -27,39 +27,89 @@ for attempt in $(seq 1 90); do
   sleep 2
 done
 test "$page_loaded" -eq 1
-sleep 15
 APP_PID="$(adb shell pidof -s com.platinelab.controller | xargs)"
 test -n "$APP_PID"
+# Let the first WebView layout settle before interacting with system/app dialogs.
+sleep 20
+adb logcat -d --pid="$APP_PID" > test-results/logcat-before-ui.txt
+if grep -E 'FATAL EXCEPTION|AndroidRuntime: FATAL|RENDERER_GONE|Uncaught (TypeError|ReferenceError|SyntaxError)' test-results/logcat-before-ui.txt; then
+  echo "FAIL: fatal Android or uncaught JavaScript error detected."
+  exit 1
+fi
+# Capture a real accessibility hierarchy and handle only known, expected first-run dialogs.
+dump_ui() {
+  adb shell uiautomator dump /sdcard/window.xml > /dev/null 2>&1
+  adb pull /sdcard/window.xml test-results/window.xml > /dev/null 2>&1
+  test -s test-results/window.xml
+}
+dump_ui
+# If the emulator's System UI presents its own ANR prompt, choose Wait and re-inspect.
+if grep -Eiq "System UI isn't responding|System UI not responding" test-results/window.xml; then
+  python3 - <<'PY'
+import xml.etree.ElementTree as ET
+root=ET.parse("test-results/window.xml").getroot()
+for node in root.iter("node"):
+    if node.attrib.get("text","").strip().lower()=="wait":
+        b=node.attrib.get("bounds","")
+        import re
+        m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",b)
+        if m:
+            x1,y1,x2,y2=map(int,m.groups())
+            print((x1+x2)//2,(y1+y2)//2)
+            break
+PY
+  coords="$(python3 - <<'PY'
+import xml.etree.ElementTree as ET,re
+root=ET.parse("test-results/window.xml").getroot()
+for node in root.iter("node"):
+    if node.attrib.get("text","").strip().lower()=="wait":
+        m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+        if m:
+            x1,y1,x2,y2=map(int,m.groups()); print((x1+x2)//2,(y1+y2)//2); break
+PY
+)"
+  if [ -n "$coords" ]; then adb shell input tap $coords; fi
+  sleep 20
+  dump_ui
+fi
+if grep -Eiq "System UI isn't responding|System UI not responding|Application Not Responding: com.android.systemui" test-results/window.xml; then
+  echo "FAIL: emulator System UI remains unresponsive and obscures the app."
+  exit 1
+fi
+# Dismiss the upstream welcome dialog so the actual mobile home screen is inspected.
+understood="$(python3 - <<'PY'
+import xml.etree.ElementTree as ET,re
+root=ET.parse("test-results/window.xml").getroot()
+for node in root.iter("node"):
+    if node.attrib.get("text","").strip().lower() in ("understood","got it"):
+        m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
+        if m:
+            x1,y1,x2,y2=map(int,m.groups()); print((x1+x2)//2,(y1+y2)//2); break
+PY
+)"
+if [ -n "$understood" ]; then
+  adb shell input tap $understood
+  sleep 8
+  dump_ui
+fi
+if grep -Eiq "Welcome to the Calibration GUI|System UI isn't responding|System UI not responding|Application Not Responding" test-results/window.xml; then
+  echo "FAIL: welcome/system dialog still obscures the app home screen."
+  exit 1
+fi
+# Verify the home screen exposes a meaningful connection/control action.
+if ! grep -Eiq "connect|USB|controller|DualSense" test-results/window.xml; then
+  echo "FAIL: no controller connection action was visible on the home screen."
+  exit 1
+fi
+adb exec-out screencap -p > test-results/emulator-home.png
+adb shell dumpsys window windows > test-results/windows-after-launch.txt
+if grep -Eiq "Application Not Responding: com.platinelab.controller|com.platinelab.controller.*not responding" test-results/windows-after-launch.txt; then
+  echo "FAIL: application ANR detected."
+  exit 1
+fi
 adb logcat -d --pid="$APP_PID" > test-results/logcat.txt
 if grep -E 'FATAL EXCEPTION|AndroidRuntime: FATAL|RENDERER_GONE|Uncaught (TypeError|ReferenceError|SyntaxError)' test-results/logcat.txt; then
   echo "FAIL: fatal Android or uncaught JavaScript error detected."
   exit 1
 fi
-grep -q 'PAGE_FINISHED' test-results/logcat.txt
-# UIAutomator must produce a real hierarchy; a failed dump must never be treated as a pass.
-if ! adb shell uiautomator dump /sdcard/window.xml > test-results/uiautomator.txt 2>&1; then
-  cat test-results/uiautomator.txt
-  echo "FAIL: UI hierarchy could not be inspected."
-  exit 1
-fi
-adb pull /sdcard/window.xml test-results/window.xml
-test -s test-results/window.xml
-# Capture the actual screen before classifying any Android system dialog.
-adb exec-out screencap -p > test-results/emulator-home.png
-adb shell dumpsys window windows > test-results/windows-after-launch.txt
-grep -q 'com.platinelab.controller' test-results/windows-after-launch.txt
-# Retry briefly: software-rendered CI images can transiently show a System UI warning.
-for attempt in $(seq 1 4); do
-  if ! grep -Eiq "System UI isn't responding|System UI not responding" test-results/window.xml; then break; fi
-  sleep 10
-  adb shell uiautomator dump /sdcard/window.xml > test-results/uiautomator-retry.txt 2>&1 || true
-  adb pull /sdcard/window.xml test-results/window.xml >/dev/null 2>&1 || true
-done
-if grep -Eiq "Platine Controller Lab isn't responding|com.platinelab.controller.*not responding|Application Not Responding: com.platinelab.controller" test-results/window.xml test-results/windows-after-launch.txt; then
-  echo "FAIL: application ANR detected."
-  exit 1
-fi
-if grep -Eiq "System UI isn't responding|System UI not responding" test-results/window.xml; then
-  echo "WARN: CI emulator System UI is unresponsive; app-specific ANR was not detected."
-fi
-echo "PASS: APK installed, MainActivity resumed, WebView loaded, no fatal Android/JavaScript errors, and no application-owned ANR."
+echo "PASS: APK installed, app launched, WebView loaded, welcome dialog dismissed, controller controls visible, no system/app ANR obscuring the UI, and no fatal Android/JavaScript errors."
