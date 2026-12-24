@@ -64,7 +64,23 @@ jobs:
                       raise SystemExit(f"Missing expected UI label: {label}")
               if "local-controller" not in js:
                   raise SystemExit("Fine-tune backup initialization marker missing")
-          print("APK archive, Android manifest, DEX, USB bridge, web assets and backup UI checks passed.")
+              vendor = [
+                  "assets/www/vendor/bootstrap/bootstrap.min.css",
+                  "assets/www/vendor/bootstrap/bootstrap.rtl.min.css",
+                  "assets/www/vendor/bootstrap/bootstrap.bundle.min.js",
+                  "assets/www/vendor/jquery/jquery.min.js",
+                  "assets/www/vendor/fontawesome/all.min.css",
+                  "assets/www/vendor/fontawesome/webfonts/fa-solid-900.woff2",
+              ]
+              missing = [x for x in vendor if x not in names]
+              if missing:
+                  raise SystemExit(f"Missing bundled offline UI dependencies: {missing}")
+              html = z.read("assets/www/index.html").decode("utf-8", "ignore")
+              bundled = html + "\\n" + js
+              for host in ["cdn.jsdelivr.net/npm/bootstrap", "cdn.jsdelivr.net/npm/@fortawesome", "code.jquery.com"]:
+                  if host in bundled:
+                      raise SystemExit(f"External CDN dependency remains in Android APK: {host}")
+          print("APK archive, Android manifest, DEX, USB bridge, offline UI dependencies and backup UI checks passed.")
           PY
 
       - name: Upload debug APK
@@ -95,7 +111,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 3072 -no-snapshot
