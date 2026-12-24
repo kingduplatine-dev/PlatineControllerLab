@@ -50,6 +50,20 @@ if old not in source:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYFIX
 
+# Harden NVS operations: never report success unless the controller confirms
+# the expected locked/unlocked state through its read-only status command.
+python3 - "$WORK_DIR/js/controllers/ds5-controller.js" <<'PYNVS'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old = "  async nvsLock() {\n    // la(\"ds5_nvlock\");\n    try {\n      await this.sendFeatureReport(0x80, [3,1]);\n      await this.receiveFeatureReport(0x81);\n      return { ok: true };\n    } catch(error) {\n      return { ok: false, error };\n    }\n  }\n\n  async nvsUnlock() {\n    // la(\"ds5_nvunlock\");\n    try {\n      await this.sendFeatureReport(0x80, [3,2, 101, 50, 64, 12]);\n      const data = await this.receiveFeatureReport(0x81);\n    } catch(error) {\n      await sleep(500);\n      throw new Error(l(\"NVS Unlock failed\"), { cause: error });\n    }\n  }"
+new = "  async nvsLock() {\n    // Lock the NVS and verify the controller reports the locked state.\n    try {\n      await this.withTestChannel(async () => {\n        await this.sendFeatureReport(0x80, [3,1]);\n        await this.receiveFeatureReport(0x81);\n      });\n      const status = await this.queryNvStatus();\n      if (status.status !== \"locked\" || status.locked !== true) {\n        throw new Error(\"NVS lock could not be verified: \" + JSON.stringify(status));\n      }\n      return { ok: true, status };\n    } catch(error) {\n      return { ok: false, error };\n    }\n  }\n\n  async nvsUnlock() {\n    // Unlock only when the controller confirms the resulting NVS state.\n    try {\n      await this.withTestChannel(async () => {\n        await this.sendFeatureReport(0x80, [3,2, 101, 50, 64, 12]);\n        await this.receiveFeatureReport(0x81);\n      });\n      const status = await this.queryNvStatus();\n      if (status.status !== \"unlocked\" || status.locked !== false) {\n        throw new Error(\"NVS unlock could not be verified: \" + JSON.stringify(status));\n      }\n      return status;\n    } catch(error) {\n      await sleep(500);\n      throw new Error(l(\"NVS Unlock failed; memory state was not verified\"), { cause: error });\n    }\n  }"
+if old not in source:
+    raise SystemExit("Could not find exact upstream NVS lock/unlock implementation")
+path.write_text(source.replace(old, new, 1), encoding="utf-8")
+PYNVS
+
 python3 - "$WORK_DIR/index.html" <<'PY'
 from pathlib import Path
 import sys
