@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var copyReportButton: Button
     private lateinit var saveButton: Button
     private lateinit var memoryButton: Button
+    private lateinit var readCalibrationButton: Button
     private lateinit var log: TextView
     private var lastDriftReport: String? = null
 
@@ -127,6 +128,9 @@ class MainActivity : Activity() {
         memoryButton = actionButton("فحص حالة الذاكرة") { queryMemory() }
         memoryButton.isEnabled = false
         content.addView(memoryButton, buttonParams())
+        readCalibrationButton = actionButton("قراءة بيانات المعايرة الداخلية (للقراءة فقط)") { readCalibrationData() }
+        readCalibrationButton.isEnabled = false
+        content.addView(readCalibrationButton, buttonParams())
         saveButton = actionButton("الحفظ الدائم قيد التحقق") { }
         saveButton.isEnabled = false
         content.addView(saveButton, buttonParams())
@@ -195,7 +199,7 @@ class MainActivity : Activity() {
         protocol = DualSenseProtocol(conn, intf)
         status.text = "● متصل عبر USB"
         detail.text = "Sony DualSense • VID 054C • PID ${device.productId.toString(16)}"
-        centerButton.isEnabled = false; memoryButton.isEnabled = true; driftTestButton.isEnabled = true; saveButton.isEnabled = false
+        centerButton.isEnabled = false; memoryButton.isEnabled = true; readCalibrationButton.isEnabled = true; driftTestButton.isEnabled = true; saveButton.isEnabled = false
         append("تم الاتصال. بدأت قراءة تقارير الأنالوج الخام.")
         startInputMonitor(conn, inEndpoint)
     }
@@ -326,6 +330,27 @@ class MainActivity : Activity() {
                     saveButton.isEnabled = false
                     append("فحص الذاكرة: $value")
                 } else { saveButton.isEnabled = false; append("فشل فحص الذاكرة: ${result.exceptionOrNull()?.message}") }
+            }
+        }
+    }
+
+    private fun readCalibrationData() {
+        val p = protocol ?: return
+        readCalibrationButton.isEnabled = false
+        executor.execute {
+            val result = runCatching { p.readInMemoryCalibration() }
+            runOnUiThread {
+                readCalibrationButton.isEnabled = monitorRunning
+                if (result.isSuccess) {
+                    val values = result.getOrThrow()
+                    val report = "بيانات معايرة العصوين الخام (12 قيمة):\\n" +
+                        values.mapIndexed { index, value -> "[$index] $value (0x%04X)".format(value) }.joinToString("\\n") +
+                        "\\n\\nهذه قيم خام كما قرأتها اليد؛ لم يتم تفسيرها أو تعديلها."
+                    detail.text = report
+                    append(report)
+                } else {
+                    append("تعذرت قراءة بيانات المعايرة الداخلية: ${result.exceptionOrNull()?.message}")
+                }
             }
         }
     }
