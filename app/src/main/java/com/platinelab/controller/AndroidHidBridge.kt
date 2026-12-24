@@ -173,10 +173,11 @@ class AndroidHidBridge(
     fun receiveFeatureReport(reportId: Int): String {
         val conn = connection ?: return ""
         val intf = activeInterface ?: return ""
-        // USB HID GET_REPORT data stage carries the report payload; unlike WebHID's
-        // DataView, Android's controlTransfer does not reliably include the report-ID
-        // byte in that payload. Ask for the 63 payload bytes, then expose the WebHID
-        // shape (report ID + payload) expected by the upstream controller code.
+        // The upstream DualSense protocol expects a 64-byte feature-report data
+        // payload. The report ID is selected in wValue and is NOT prepended to the
+        // returned DataView; byte 0 is the controller's command/status byte.
+        // Request all 64 bytes: requesting 63 truncates the final byte and makes
+        // the upstream DS5 info parser reject the report.
         val buffer = ByteArray(FEATURE_REPORT_PAYLOAD_LENGTH)
         val count = conn.controlTransfer(
             0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
@@ -186,15 +187,10 @@ class AndroidHidBridge(
             lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} returned=$count; $selectedInterfaceInfo"
             return ""
         }
-        val received = buffer.copyOf(count)
-        val webHidReport = if (received.isNotEmpty() && (received[0].toInt() and 0xff) == (reportId and 0xff)) {
-            received
-        } else {
-            byteArrayOf(reportId.toByte()) + received
-        }
-        val hex = webHidReport.take(64).joinToString(" ") { "%02X".format(it) }
-        lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} usbPayload=$count webHidLength=${webHidReport.size} bytes=[$hex]; $selectedInterfaceInfo"
-        return Base64.encodeToString(webHidReport, Base64.NO_WRAP)
+        val reportData = buffer.copyOf(count)
+        val hex = reportData.take(64).joinToString(" ") { "%02X".format(it) }
+        lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} usbPayload=$count dataLength=${reportData.size} bytes=[$hex]; $selectedInterfaceInfo"
+        return Base64.encodeToString(reportData, Base64.NO_WRAP)
     }
 
     @JavascriptInterface
@@ -270,6 +266,6 @@ class AndroidHidBridge(
     }
 
     companion object {
-        private const val FEATURE_REPORT_PAYLOAD_LENGTH = 63
+        private const val FEATURE_REPORT_PAYLOAD_LENGTH = 64
     }
 }
