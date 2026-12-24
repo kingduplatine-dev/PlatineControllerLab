@@ -190,7 +190,10 @@ class AndroidHidBridge(
                 lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} rejected: report ID absent from HID descriptor; $selectedInterfaceInfo"
                 return ""
             }
-        val buffer = ByteArray(reportLength)
+        // HID report descriptors count report data bytes, but a USB GET_REPORT
+        // response can also carry the report-ID byte at offset 0. WebHID exposes
+        // that byte when the device returns it (the upstream DS5 parser expects it).
+        val buffer = ByteArray(reportLength + 1)
         val count = conn.controlTransfer(
             0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
             intf.id, buffer, buffer.size, 1000
