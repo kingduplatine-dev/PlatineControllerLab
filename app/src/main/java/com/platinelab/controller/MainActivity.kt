@@ -218,8 +218,8 @@ class MainActivity : Activity() {
                         lastUi = now
                         val leftDrift = hypot((sample.leftX - 127.5).toDouble(), (sample.leftY - 127.5).toDouble())
                         val rightDrift = hypot((sample.rightX - 127.5).toDouble(), (sample.rightY - 127.5).toDouble())
-                        val text = "العصا اليسرى\\nX: ${sample.leftX}   Y: ${sample.leftY}\\nابتعاد عن المنتصف النظري: ${"%.1f".format(leftDrift)} / 180 نقطة\\n\\n" +
-                            "العصا اليمنى\\nX: ${sample.rightX}   Y: ${sample.rightY}\\nابتعاد عن المنتصف النظري: ${"%.1f".format(rightDrift)} / 180 نقطة"
+                        val text = "العصا اليسرى\nX: ${sample.leftX}   Y: ${sample.leftY}\nابتعاد عن المنتصف النظري: ${"%.1f".format(leftDrift)} / 180 نقطة\n\n" +
+                            "العصا اليمنى\nX: ${sample.rightX}   Y: ${sample.rightY}\nابتعاد عن المنتصف النظري: ${"%.1f".format(rightDrift)} / 180 نقطة"
                         runOnUiThread {
                             if (monitorRunning) {
                                 leftScope.setRawPosition(sample.leftX, sample.leftY)
@@ -263,15 +263,15 @@ class MainActivity : Activity() {
                         if (result == null) {
                             append("لم تصل عينات كافية؛ أعد توصيل اليد وحاول مجدداً.")
                         } else {
-                            val report = "نتيجة اختبار 10 ثوانٍ • العينات: ${result.samples}\\n\\n" +
-                                "العصا اليسرى\\n" +
-                                "X متوسط ${"%.2f".format(result.leftX.mean)} (من ${result.leftX.min} إلى ${result.leftX.max})\\n" +
-                                "Y متوسط ${"%.2f".format(result.leftY.mean)} (من ${result.leftY.min} إلى ${result.leftY.max})\\n" +
-                                "البعد الشعاعي: متوسط ${"%.2f".format(result.leftMean)}، أقصى ${"%.2f".format(result.leftMax)}، تذبذب ${"%.2f".format(result.leftStd)}\\n\\n" +
-                                "العصا اليمنى\\n" +
-                                "X متوسط ${"%.2f".format(result.rightX.mean)} (من ${result.rightX.min} إلى ${result.rightX.max})\\n" +
-                                "Y متوسط ${"%.2f".format(result.rightY.mean)} (من ${result.rightY.min} إلى ${result.rightY.max})\\n" +
-                                "البعد الشعاعي: متوسط ${"%.2f".format(result.rightMean)}، أقصى ${"%.2f".format(result.rightMax)}، تذبذب ${"%.2f".format(result.rightStd)}\\n\\n" +
+                            val report = "نتيجة اختبار 10 ثوانٍ • العينات: ${result.samples}\n\n" +
+                                "العصا اليسرى\n" +
+                                "X متوسط ${"%.2f".format(result.leftX.mean)} (من ${result.leftX.min} إلى ${result.leftX.max})\n" +
+                                "Y متوسط ${"%.2f".format(result.leftY.mean)} (من ${result.leftY.min} إلى ${result.leftY.max})\n" +
+                                "البعد الشعاعي: متوسط ${"%.2f".format(result.leftMean)}، أقصى ${"%.2f".format(result.leftMax)}، تذبذب ${"%.2f".format(result.leftStd)}\n\n" +
+                                "العصا اليمنى\n" +
+                                "X متوسط ${"%.2f".format(result.rightX.mean)} (من ${result.rightX.min} إلى ${result.rightX.max})\n" +
+                                "Y متوسط ${"%.2f".format(result.rightY.mean)} (من ${result.rightY.min} إلى ${result.rightY.max})\n" +
+                                "البعد الشعاعي: متوسط ${"%.2f".format(result.rightMean)}، أقصى ${"%.2f".format(result.rightMax)}، تذبذب ${"%.2f".format(result.rightStd)}\n\n" +
                                 "تنبيه: هذه مقارنة مع منتصف المجال النظري 127.5 وليست حكماً نهائياً على وجود انجراف."
                             liveReadout.text = report
                             append(report)
