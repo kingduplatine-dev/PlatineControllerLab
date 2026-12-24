@@ -78,7 +78,7 @@ class AndroidHidBridge(
 
     private fun findSupportedDevice(): UsbDevice? =
         usbManager.deviceList.values.firstOrNull {
-            it.vendorId == 0x054c && it.productId in setOf(0x05c4, 0x09cc, 0x0ce6, 0x0df2, 0x0e45, 0x0e46)
+            it.vendorId == 0x054c && it.productId == 0x0ce6
         }
 
     private fun resolveDevice(device: UsbDevice) {
