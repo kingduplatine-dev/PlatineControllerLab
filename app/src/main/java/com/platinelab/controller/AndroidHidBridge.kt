@@ -32,6 +32,8 @@ class AndroidHidBridge(
     private var outputEndpoint: UsbEndpoint? = null
     private var pollThread: Thread? = null
     private val polling = AtomicBoolean(false)
+    @Volatile private var lastFeatureRead = "No feature report read yet"
+    @Volatile private var selectedInterfaceInfo = "Not opened"
 
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -127,6 +129,7 @@ class AndroidHidBridge(
         activeInterface = intf
         inputEndpoint = input
         outputEndpoint = output
+        selectedInterfaceInfo = "interface=${intf.id}, class=${intf.interfaceClass}, subclass=${intf.interfaceSubclass}, protocol=${intf.interfaceProtocol}, IN=${input.address}/max=${input.maxPacketSize}, OUT=${output?.address ?: "none"}"
         startPolling()
         return true
     }
@@ -155,9 +158,22 @@ class AndroidHidBridge(
             0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
             intf.id, buffer, buffer.size, 1000
         )
-        if (count <= 0) return ""
-        return Base64.encodeToString(buffer.copyOf(count), Base64.NO_WRAP)
+        if (count <= 0) {
+            lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} returned=$count; $selectedInterfaceInfo"
+            return ""
+        }
+        val actual = buffer.copyOf(count)
+        val hex = actual.take(64).joinToString(" ") { "%02X".format(it) }
+        lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} length=$count bytes=[$hex]; $selectedInterfaceInfo"
+        return Base64.encodeToString(actual, Base64.NO_WRAP)
     }
+
+    @JavascriptInterface
+    fun getDiagnostics(): String = JSONObject().apply {
+        put("lastFeatureRead", lastFeatureRead)
+        put("interface", selectedInterfaceInfo)
+        put("usbPermission", pendingDevice?.let { usbManager.hasPermission(it) } ?: false)
+    }.toString()
 
     @JavascriptInterface
     fun sendFeatureReport(reportId: Int, payloadBase64: String): Boolean {
