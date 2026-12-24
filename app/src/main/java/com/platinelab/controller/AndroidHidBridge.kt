@@ -205,11 +205,25 @@ class AndroidHidBridge(
         val conn = connection ?: return false
         val intf = activeInterface ?: return false
         val payload = runCatching { Base64.decode(payloadBase64, Base64.DEFAULT) }.getOrNull() ?: return false
+        // Android controlTransfer does not perform the report-size padding that
+        // browser HID backends apply. DualSense feature reports have fixed sizes
+        // from the HID descriptor (Report Count excludes the Report ID, which is
+        // already carried in wValue). A short 2-byte 0x80 request is discarded
+        // by the controller firmware unless the remaining bytes are zero-padded.
+        val reportLength = when (reportId and 0xff) {
+            0x09 -> 19
+            0x20, 0x22, 0x80, 0x81, 0x83, 0x84 -> 63
+            0x82 -> 9
+            0x85 -> 2
+            else -> payload.size
+        }
+        val report = if (reportLength == payload.size) payload else payload.copyOf(reportLength)
         val count = conn.controlTransfer(
             0x21, 0x09, (0x03 shl 8) or (reportId and 0xff),
-            intf.id, payload, payload.size, 1000
+            intf.id, report, report.size, 1000
         )
-        return count == payload.size
+        lastFeatureRead = "SET_REPORT id=0x${reportId.toString(16)} sent=${report.size} returned=$count; $selectedInterfaceInfo"
+        return count == report.size
     }
 
     @JavascriptInterface
