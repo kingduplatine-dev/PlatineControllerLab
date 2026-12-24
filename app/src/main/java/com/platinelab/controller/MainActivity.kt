@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private var activeInterface: UsbInterface? = null
     private var inputEndpoint: UsbEndpoint? = null
     private var usbConnection: UsbDeviceConnection? = null
+    private var activeDeviceId: Int? = null
     private var protocol: DualSenseProtocol? = null
     @Volatile private var monitorRunning = false
     private var monitorThread: Thread? = null
@@ -165,6 +166,11 @@ class MainActivity : Activity() {
     }
 
     private fun openDevice(device: UsbDevice) {
+        if (activeDeviceId == device.deviceId && monitorRunning) {
+            status.text = "● متصل عبر USB"
+            append("اليد متصلة بالفعل؛ لم أفتح اتصالاً مكرراً.")
+            return
+        }
         val intf = (0 until device.interfaceCount).map { device.getInterface(it) }
             .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_HID } ?: return
         val inEndpoint = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
@@ -177,6 +183,7 @@ class MainActivity : Activity() {
         activeInterface = intf
         inputEndpoint = inEndpoint
         usbConnection = conn
+        activeDeviceId = device.deviceId
         protocol = DualSenseProtocol(conn, intf)
         status.text = "● متصل عبر USB"
         detail.text = "Sony DualSense • VID 054C • PID ${device.productId.toString(16)}"
@@ -189,7 +196,7 @@ class MainActivity : Activity() {
         monitorRunning = true
         monitorThread = Thread {
             val request = UsbRequest()
-            val packet = java.nio.ByteBuffer.allocate(maxOf(64, endpoint.maxPacketSize))
+            val packet = java.nio.ByteBuffer.allocateDirect(maxOf(64, endpoint.maxPacketSize))
             try {
                 if (!request.initialize(conn, endpoint)) throw IllegalStateException("تعذر تهيئة قارئ USB")
                 var lastUi = 0L
@@ -256,11 +263,19 @@ class MainActivity : Activity() {
                         if (result == null) {
                             append("لم تصل عينات كافية؛ أعد توصيل اليد وحاول مجدداً.")
                         } else {
-                            val report = "اختبار 10 ثوانٍ • عينات: ${result.samples}\\n" +
-                                "يسرى: متوسط ${"%.2f".format(result.leftMean)} | أقصى ${"%.2f".format(result.leftMax)} | تذبذب ${"%.2f".format(result.leftStd)}\\n" +
-                                "يمنى: متوسط ${"%.2f".format(result.rightMean)} | أقصى ${"%.2f".format(result.rightMax)} | تذبذب ${"%.2f".format(result.rightStd)}"
+                            val report = "نتيجة اختبار 10 ثوانٍ • العينات: ${result.samples}\\n\\n" +
+                                "العصا اليسرى\\n" +
+                                "X متوسط ${"%.2f".format(result.leftX.mean)} (من ${result.leftX.min} إلى ${result.leftX.max})\\n" +
+                                "Y متوسط ${"%.2f".format(result.leftY.mean)} (من ${result.leftY.min} إلى ${result.leftY.max})\\n" +
+                                "البعد الشعاعي: متوسط ${"%.2f".format(result.leftMean)}، أقصى ${"%.2f".format(result.leftMax)}، تذبذب ${"%.2f".format(result.leftStd)}\\n\\n" +
+                                "العصا اليمنى\\n" +
+                                "X متوسط ${"%.2f".format(result.rightX.mean)} (من ${result.rightX.min} إلى ${result.rightX.max})\\n" +
+                                "Y متوسط ${"%.2f".format(result.rightY.mean)} (من ${result.rightY.min} إلى ${result.rightY.max})\\n" +
+                                "البعد الشعاعي: متوسط ${"%.2f".format(result.rightMean)}، أقصى ${"%.2f".format(result.rightMax)}، تذبذب ${"%.2f".format(result.rightStd)}\\n\\n" +
+                                "تنبيه: هذه مقارنة مع منتصف المجال النظري 127.5 وليست حكماً نهائياً على وجود انجراف."
                             liveReadout.text = report
-                            append("اكتمل الاختبار. المتوسط والأقصى يقيسان البعد عن المنتصف النظري 127.5؛ التذبذب هو الانحراف المعياري للمسافة.")
+                            append(report)
+                            append("اكتمل الاختبار. احتفظ بهذه النتيجة للمقارنة بعد المعايرة.")
                         }
                     }
                 }
