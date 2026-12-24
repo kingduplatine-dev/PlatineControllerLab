@@ -8,6 +8,7 @@ git clone --filter=blob:none https://github.com/dualshock-tools/dualshock-tools.
 git -C "$WORK_DIR" checkout "$UPSTREAM_COMMIT"
 
 cp android/android-hid-bridge.js "$WORK_DIR/android-hid-bridge.js"
+cp android/mobile.css "$WORK_DIR/mobile.css"
 python3 - "$WORK_DIR/index.html" <<'PY'
 from pathlib import Path
 import sys
