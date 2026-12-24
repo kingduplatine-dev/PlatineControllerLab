@@ -9,16 +9,8 @@ git -C "$WORK_DIR" checkout "$UPSTREAM_COMMIT"
 
 cp android/android-hid-bridge.js "$WORK_DIR/android-hid-bridge.js"
 cp android/mobile.css "$WORK_DIR/mobile.css"
-python3 - "$WORK_DIR/index.html" <<'PY'
-from pathlib import Path
-import sys
-path = Path(sys.argv[1])
-html = path.read_text(encoding="utf-8")
-needle = '<script type="module" src="js/core.js"></script>'
-replacement = '<script src="android-hid-bridge.js"></script>\n' + needle
-# Serialize the finetune probe with the other 0x80/0x81 test-channel exchanges.
-# Without this, a concurrent test command can consume the response and falsely mark
-# a genuine DualSense as a clone.
+
+# Patch upstream finetune detection: serialize its complete 0x80/0x81 exchange.
 python3 - "$WORK_DIR/js/controllers/ds5-controller.js" <<'PYFIX'
 from pathlib import Path
 import sys
@@ -38,9 +30,8 @@ old = """  async getInMemoryModuleData() {
     return Array.from({ length: 12 }, (_, i) => data.getUint16(4 + i * 2, true));
   }"""
 new = """  async getInMemoryModuleData() {
-    // The 0x80/0x81 channel is shared with testCommand, NVS status and telemetry.
-    // Keep the complete request/sleep/read exchange atomic so another request cannot
-    // steal its response and cause a false-positive clone detection.
+    // This response shares the 0x80/0x81 channel with other test commands.
+    // Serialize the complete request/wait/read exchange to prevent response theft.
     return this.withTestChannel(async () => {
       await this.sendFeatureReport(0x80, [12, 2]);
       await sleep(100);
@@ -59,11 +50,18 @@ if old not in source:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYFIX
 
+python3 - "$WORK_DIR/index.html" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+html = path.read_text(encoding="utf-8")
+needle = '<script type="module" src="js/core.js"></script>'
+replacement = '<script src="android-hid-bridge.js"></script>\\n' + needle
 if needle not in html:
     raise SystemExit("Could not locate upstream core.js script tag")
 html = html.replace(needle, replacement, 1)
 css_needle = '<link rel="stylesheet" href="css/finetune.css">'
-css_replacement = css_needle + '\n<link rel="stylesheet" href="mobile.css">'
+css_replacement = css_needle + '\\n<link rel="stylesheet" href="mobile.css">'
 if css_needle not in html:
     raise SystemExit("Could not locate upstream finetune.css link")
 path.write_text(html.replace(css_needle, css_replacement, 1), encoding="utf-8")
