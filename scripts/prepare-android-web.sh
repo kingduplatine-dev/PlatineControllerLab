@@ -234,6 +234,48 @@ path.write_text(html.replace(css_needle, css_replacement, 1), encoding="utf-8")
 PY
 
 (cd "$WORK_DIR" && npm ci && npm run build:prod)
+# Bundle all runtime UI dependencies locally. The Android app must render fully offline;
+# remote CDN failures previously left Bootstrap and Font Awesome styles unavailable.
+(cd "$WORK_DIR" && npm install --no-save --package-lock=false bootstrap@5.3.3 jquery@3.7.1 @fortawesome/fontawesome-free@6.6.0)
+
+mkdir -p "$WORK_DIR/dist/vendor/bootstrap" "$WORK_DIR/dist/vendor/fontawesome" "$WORK_DIR/dist/vendor/jquery"
+cp "$WORK_DIR/node_modules/bootstrap/dist/css/bootstrap.min.css" "$WORK_DIR/dist/vendor/bootstrap/"
+cp "$WORK_DIR/node_modules/bootstrap/dist/css/bootstrap.rtl.min.css" "$WORK_DIR/dist/vendor/bootstrap/"
+cp "$WORK_DIR/node_modules/bootstrap/dist/js/bootstrap.bundle.min.js" "$WORK_DIR/dist/vendor/bootstrap/"
+cp "$WORK_DIR/node_modules/jquery/dist/jquery.min.js" "$WORK_DIR/dist/vendor/jquery/"
+cp "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/css/fontawesome.min.css" "$WORK_DIR/dist/vendor/fontawesome/"
+cp "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/css/all.min.css" "$WORK_DIR/dist/vendor/fontawesome/"
+cp -a "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/webfonts" "$WORK_DIR/dist/vendor/fontawesome/"
+cp "$WORK_DIR/node_modules/bootstrap/LICENSE" "$WORK_DIR/dist/vendor/bootstrap/LICENSE"
+cp "$WORK_DIR/node_modules/jquery/LICENSE.txt" "$WORK_DIR/dist/vendor/jquery/LICENSE.txt"
+cp "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/LICENSE.txt" "$WORK_DIR/dist/vendor/fontawesome/LICENSE.txt"
+
+# Rewrite both HTML and bundled JS (including runtime RTL/LTR switching) to local assets.
+python3 - "$WORK_DIR/dist" <<'PYVENDOR'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+replacements = {
+  "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css": "vendor/bootstrap/bootstrap.min.css",
+  "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css": "vendor/bootstrap/bootstrap.rtl.min.css",
+  "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js": "vendor/bootstrap/bootstrap.bundle.min.js",
+  "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.6.0/css/fontawesome.min.css": "vendor/fontawesome/fontawesome.min.css",
+  "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.6.0/css/all.min.css": "vendor/fontawesome/all.min.css",
+  "https://code.jquery.com/jquery-3.7.1.min.js": "vendor/jquery/jquery.min.js",
+}
+for path in list(root.rglob("*.html")) + list(root.rglob("*.js")):
+  try: source = path.read_text(encoding="utf-8")
+  except (UnicodeDecodeError, OSError): continue
+  updated = source
+  for remote, local in replacements.items(): updated = updated.replace(remote, local)
+  if updated != source: path.write_text(updated, encoding="utf-8")
+# Fail the build if any app runtime dependency still points to a CDN.
+for path in list(root.rglob("*.html")) + list(root.rglob("*.js")):
+  try: source = path.read_text(encoding="utf-8")
+  except (UnicodeDecodeError, OSError): continue
+  if any(host in source for host in ("cdn.jsdelivr.net/npm/bootstrap", "cdn.jsdelivr.net/npm/@fortawesome", "code.jquery.com")):
+    raise SystemExit("External UI dependency remains in Android bundle: " + str(path))
+PYVENDOR
 mkdir -p app/src/main/assets/www
 cp -a "$WORK_DIR/dist/." app/src/main/assets/www/
 cp "$WORK_DIR/android-hid-bridge.js" app/src/main/assets/www/android-hid-bridge.js
