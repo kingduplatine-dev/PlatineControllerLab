@@ -28,7 +28,12 @@
 
     async open() {
       const result = window.AndroidHidBridge.openDevice();
-      if (result !== "OK") throw new Error(result || "تعذر فتح واجهة USB HID");
+      // Older APK bridge builds returned Boolean; newer builds return "OK" or a diagnostic string.
+      if (result !== "OK" && result !== true) {
+        throw new Error(typeof result === "string" && result.length
+          ? result
+          : "تعذر فتح واجهة USB HID (رد غير متوقع من جسر Android)");
+      }
       this.opened = true;
     }
 
