@@ -168,7 +168,7 @@ class AndroidHidBridge(
             0x21, 0x09, (0x03 shl 8) or (reportId and 0xff),
             intf.id, payload, payload.size, 1000
         )
-        return count >= 0
+        return count == payload.size
     }
 
     @JavascriptInterface
@@ -225,6 +225,6 @@ class AndroidHidBridge(
     }
 
     companion object {
-        private const val FEATURE_REPORT_LENGTH = 63
+        private const val FEATURE_REPORT_LENGTH = 64
     }
 }
