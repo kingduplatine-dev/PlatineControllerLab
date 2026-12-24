@@ -23,7 +23,7 @@
       this.manufacturerName = info.manufacturerName || "Sony";
       this.opened = false;
       this.oninputreport = null;
-      this.collections = [{ featureReports }];
+      this.collections = [{ featureReports: [] }];
     }
 
     async open() {
@@ -34,6 +34,11 @@
           ? result
           : "تعذر فتح واجهة USB HID (رد غير متوقع من جسر Android)");
       }
+      const reports = JSON.parse(window.AndroidHidBridge.getFeatureReports() || "[]");
+      this.collections = [{ featureReports: reports.map(report => ({
+        reportId: Number(report.reportId),
+        items: [{ reportCount: Number(report.reportCount) }]
+      })) }];
       this.opened = true;
     }
 
