@@ -27,17 +27,32 @@ for attempt in $(seq 1 90); do
   sleep 2
 done
 test "$page_loaded" -eq 1
-sleep 8
+sleep 15
 APP_PID="$(adb shell pidof -s com.platinelab.controller | xargs)"
 test -n "$APP_PID"
 adb logcat -d --pid="$APP_PID" > test-results/logcat.txt
-! grep -E 'FATAL EXCEPTION|AndroidRuntime|RENDERER_GONE' test-results/logcat.txt
+if grep -E 'FATAL EXCEPTION|AndroidRuntime: FATAL|RENDERER_GONE|Uncaught (TypeError|ReferenceError|SyntaxError)' test-results/logcat.txt; then
+  echo "FAIL: fatal Android or uncaught JavaScript error detected."
+  exit 1
+fi
+grep -q 'PAGE_FINISHED' test-results/logcat.txt
+# UIAutomator must produce a real hierarchy; a failed dump must never be treated as a pass.
+if ! adb shell uiautomator dump /sdcard/window.xml > test-results/uiautomator.txt 2>&1; then
+  cat test-results/uiautomator.txt
+  echo "FAIL: UI hierarchy could not be inspected."
+  exit 1
+fi
+adb pull /sdcard/window.xml test-results/window.xml
+test -s test-results/window.xml
+if grep -Eiq "isn't responding|not responding|Close app|Wait" test-results/window.xml; then
+  echo "FAIL: Android non-response dialog detected."
+  exit 1
+fi
 adb shell dumpsys window windows > test-results/windows-after-launch.txt
 grep -q 'com.platinelab.controller' test-results/windows-after-launch.txt
-adb exec-out screencap -p > test-results/emulator-home.png
-adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-adb pull /sdcard/window.xml test-results/window.xml >/dev/null 2>&1 || true
-if [ -f test-results/window.xml ]; then
-  ! grep -E "System UI isn't responding|Close app" test-results/window.xml
+if grep -Eiq 'Application Not Responding: (system|com.android.systemui|com.platinelab.controller)' test-results/windows-after-launch.txt; then
+  echo "FAIL: Android ANR dialog is the focused window."
+  exit 1
 fi
-echo "PASS: APK installed, MainActivity resumed, local WebView page finished loading, app process alive, no fatal app/renderer crash."
+adb exec-out screencap -p > test-results/emulator-home.png
+echo "PASS: APK installed, MainActivity resumed, WebView loaded, no fatal Android/JavaScript errors, and UI hierarchy contains no ANR dialog."
