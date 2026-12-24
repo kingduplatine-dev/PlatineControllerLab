@@ -64,6 +64,76 @@ if old not in source:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYNVS
 
+python3 - "$WORK_DIR/js/modals/finetune-modal.js" <<'PYBACKUP'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+needle = "    this.original_data = data;\n"
+insert = """    this.original_data = data;
+    await this._installFineTuneBackup(data);
+"""
+if needle not in s:
+    raise SystemExit("Fine-tune backup insertion point not found")
+s = s.replace(needle, insert, 1)
+anchor = "  _initEventListeners() {\n"
+methods = """  async _installFineTuneBackup(currentValues) {
+    const serial = await this.controller.getSerialNumber().catch(() => null);
+    const identity = String(serial || "unknown").trim();
+    const key = "platine_finetune_backup_v1_" + identity;
+    const valid = values => Array.isArray(values) && values.length === 12 && values.every(v => Number.isInteger(v) && v >= 0 && v <= 65535);
+    if (!valid(currentValues)) return;
+    const readBackup = () => {
+      try {
+        const record = JSON.parse(localStorage.getItem(key) || "null");
+        return record && record.version === 1 && record.serial === identity && valid(record.values) ? record : null;
+      } catch (_) { return null; }
+    };
+    const saveBackup = values => {
+      if (!valid(values)) throw new Error("Invalid 12-value Fine-tune data");
+      localStorage.setItem(key, JSON.stringify({version:1, serial:identity, values, savedAt:new Date().toISOString()}));
+    };
+    if (!readBackup()) saveBackup(currentValues);
+    const body = document.querySelector("#finetuneModal .modal-body");
+    if (!body || document.getElementById("platine-finetune-backup")) return;
+    const panel = document.createElement("section");
+    panel.id = "platine-finetune-backup";
+    panel.className = "alert alert-secondary mt-3";
+    panel.innerHTML = '<div style="font-weight:700;margin-bottom:8px">نسخة احتياطية لمعايرة Fine-tune</div><div style="font-size:12px;margin-bottom:10px">تحفظ 12 قيمة Fine-tune لهذا الرقم التسلسلي فقط، ولا تشمل جميع بيانات NVS.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline-primary" id="platine-backup-save">حفظ نسخة الآن</button><button type="button" class="btn btn-outline-warning" id="platine-backup-restore">استعادة النسخة</button></div><div id="platine-backup-status" style="margin-top:8px;font-size:12px" aria-live="polite"></div>';
+    body.appendChild(panel);
+    const status = message => { document.getElementById("platine-backup-status").textContent = message; };
+    document.getElementById("platine-backup-save").addEventListener("click", async () => {
+      try { const values = await this._readFinetuneData(); saveBackup(values); status("تم حفظ النسخة محليًا لهذا الجهاز."); }
+      catch (e) { status("تعذر حفظ النسخة: " + e.message); }
+    });
+    document.getElementById("platine-backup-restore").addEventListener("click", async () => {
+      const record = readBackup();
+      if (!record) { status("لا توجد نسخة صالحة لهذا الرقم التسلسلي."); return; }
+      if (!window.confirm("سيتم استبدال قيم Fine-tune الحالية بالنسخة الاحتياطية. هل تريد المتابعة؟")) return;
+      const button = document.getElementById("platine-backup-restore");
+      button.disabled = true;
+      try {
+        const before = await this._readFinetuneData();
+        localStorage.setItem(key + "_before_restore", JSON.stringify({version:1,serial:identity,values:before,savedAt:new Date().toISOString()}));
+        await this._writeFinetuneData(record.values);
+        const verified = await this._readFinetuneData();
+        if (!valid(verified) || verified.some((v,i) => v !== record.values[i])) throw new Error("قراءة التحقق لا تطابق النسخة؛ لم يتم تأكيد الاستعادة.");
+        this._initializeFinetuneInputs(verified);
+        this.original_data = before;
+        this.controller.setHasChangesToWrite(true);
+        this.refresh_finetune_sticks();
+        status("تمت الاستعادة والتحقق من القيم. اضغط حفظ التغييرات المعتاد لتثبيتها.");
+      } catch (e) { status("فشلت الاستعادة أو لم يمكن التحقق منها: " + e.message); }
+      finally { button.disabled = false; }
+    });
+  }
+
+"""
+if anchor not in s:
+    raise SystemExit("Fine-tune class insertion point not found")
+s = s.replace(anchor, methods + anchor, 1)
+p.write_text(s, encoding="utf-8")
+PYBACKUP
 python3 - "$WORK_DIR/index.html" <<'PY'
 from pathlib import Path
 import sys
