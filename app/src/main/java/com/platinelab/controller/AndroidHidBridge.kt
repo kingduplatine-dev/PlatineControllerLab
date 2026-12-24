@@ -34,6 +34,12 @@ class AndroidHidBridge(
     private val polling = AtomicBoolean(false)
     @Volatile private var lastFeatureRead = "No feature report read yet"
     @Volatile private var lastFeatureWrite = "No feature report sent yet"
+    private val featureTrace = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+    private fun traceFeature(entry: String) {
+        featureTrace.add(entry)
+        while (featureTrace.size > 30) featureTrace.removeAt(0)
+    }
     @Volatile private var selectedInterfaceInfo = "Not opened"
     @Volatile private var featureReportLengths: Map<Int, Int> = emptyMap()
 
@@ -206,6 +212,7 @@ class AndroidHidBridge(
         val reportData = buffer.copyOf(count)
         val hex = reportData.take(64).joinToString(" ") { "%02X".format(it) }
         lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} usbPayload=$count dataLength=${reportData.size} bytes=[$hex]; $selectedInterfaceInfo"
+        traceFeature(lastFeatureRead)
         return Base64.encodeToString(reportData, Base64.NO_WRAP)
     }
 
@@ -223,6 +230,7 @@ class AndroidHidBridge(
     fun getDiagnostics(): String = JSONObject().apply {
         put("lastFeatureRead", lastFeatureRead)
         put("lastFeatureWrite", lastFeatureWrite)
+        put("featureTrace", org.json.JSONArray(featureTrace.toList()))
         put("interface", selectedInterfaceInfo)
         put("usbPermission", pendingDevice?.let { usbManager.hasPermission(it) } ?: false)
     }.toString()
@@ -246,6 +254,8 @@ class AndroidHidBridge(
         )
         val hex = report.take(16).joinToString(" ") { "%02X".format(it) }
         lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size}, padded=${report.size}, returned=$count, bytes=[$hex]; $selectedInterfaceInfo"
+        val payloadHex = payload.take(16).joinToString(" ") { "%02X".format(it) }
+        traceFeature("SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size} bytes=[$payloadHex] returned=$count")
         return count == report.size
     }
 
