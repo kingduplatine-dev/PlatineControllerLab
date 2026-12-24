@@ -30,7 +30,8 @@ class DualSenseProtocol(private val connection: UsbDeviceConnection, private val
     private fun getFeature(reportId: Int, payloadLength: Int): ByteArray {
         // DualSense GET feature transfer includes the report-ID byte before the payload.
         val data = ByteArray(payloadLength + 1)
-        val received = connection.controlTransfer(0xA1, HID_GET_REPORT, reportId, intf.id, data, data.size, 1500)
+        val value = (FEATURE_REPORT shl 8) or reportId
+        val received = connection.controlTransfer(0xA1, HID_GET_REPORT, value, intf.id, data, data.size, 1500)
         if (received != data.size) throw IOException("استجابة HID غير مكتملة للتقرير 0x${reportId.toString(16)}")
         return data.copyOfRange(1, received)
     }
