@@ -246,6 +246,8 @@ cp "$WORK_DIR/node_modules/jquery/dist/jquery.min.js" "$WORK_DIR/dist/vendor/jqu
 cp "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/css/fontawesome.min.css" "$WORK_DIR/dist/vendor/fontawesome/"
 cp "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/css/all.min.css" "$WORK_DIR/dist/vendor/fontawesome/"
 cp -a "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/webfonts" "$WORK_DIR/dist/vendor/fontawesome/"
+# Some Font Awesome CSS builds resolve font URLs from the app root; keep both paths available.
+cp -a "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/webfonts" "$WORK_DIR/dist/vendor/webfonts"
 cp "$WORK_DIR/node_modules/bootstrap/LICENSE" "$WORK_DIR/dist/vendor/bootstrap/LICENSE"
 cp "$WORK_DIR/node_modules/jquery/LICENSE.txt" "$WORK_DIR/dist/vendor/jquery/LICENSE.txt"
 cp "$WORK_DIR/node_modules/@fortawesome/fontawesome-free/LICENSE.txt" "$WORK_DIR/dist/vendor/fontawesome/LICENSE.txt"
