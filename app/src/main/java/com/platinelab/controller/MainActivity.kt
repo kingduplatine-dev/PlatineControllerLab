@@ -54,13 +54,13 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(this).apply {
-            text = "PLATINE  /  CONTROLLER LAB"; textSize = 12f; letterSpacing = .16f; setTextColor(0xffa99aff)
+            text = "PLATINE  /  CONTROLLER LAB"; textSize = 12f; letterSpacing = .16f; setTextColor(0xffa99aff.toInt())
         })
         content.addView(TextView(this).apply {
             text = "معايرة يد PS5"; textSize = 29f; setTextColor(-1); setPadding(0, 12, 0, 4)
         })
         content.addView(TextView(this).apply {
-            text = "تشخيص الأنالوجين • معايرة المركز • فحص الذاكرة"; textSize = 13f; setTextColor(0xffa5a9ba)
+            text = "تشخيص الأنالوجين • معايرة المركز • فحص الذاكرة"; textSize = 13f; setTextColor(0xffa5a9ba.toInt())
         })
         status = cardText("● غير متصل", 0xffffc36a.toInt(), 20f)
         content.addView(status, cardParams())
@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         content.addView(log, cardParams())
         content.addView(TextView(this).apply {
             text = "Platine Controller Lab • 0.1.0\nأداة مستقلة غير تابعة لشركة Sony."
-            textSize = 11f; gravity = Gravity.CENTER; setTextColor(0xff6f7485); setPadding(0, 20, 0, 8)
+            textSize = 11f; gravity = Gravity.CENTER; setTextColor(0xff6f7485.toInt()); setPadding(0, 20, 0, 8)
         })
         scroll.addView(content); root.addView(scroll); setContentView(root)
     }
