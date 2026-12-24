@@ -34,6 +34,7 @@ class AndroidHidBridge(
     private val polling = AtomicBoolean(false)
     @Volatile private var lastFeatureRead = "No feature report read yet"
     @Volatile private var selectedInterfaceInfo = "Not opened"
+    @Volatile private var featureReportLengths: Map<Int, Int> = emptyMap()
 
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -135,13 +136,23 @@ class AndroidHidBridge(
             if (input == null) continue
 
             if (conn.claimInterface(intf, true)) {
+                val descriptor = readHidReportDescriptor(conn, intf)
+                val lengths = descriptor?.let { parseFeatureReportLengths(it) } ?: emptyMap()
+                val requiredIds = setOf(0x20, 0x80, 0x81, 0x82, 0x83)
+                if (!lengths.keys.containsAll(requiredIds)) {
+                    failures.add("id=${intf.id}: HID report descriptor missing required DualSense feature IDs; lengths=$lengths")
+                    conn.releaseInterface(intf)
+                    continue
+                }
+
                 val output = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
                     .firstOrNull { it.direction == UsbConstants.USB_DIR_OUT }
                 connection = conn
                 activeInterface = intf
                 inputEndpoint = input
                 outputEndpoint = output
-                selectedInterfaceInfo = "interface=${intf.id}, class=${intf.interfaceClass}, subclass=${intf.interfaceSubclass}, protocol=${intf.interfaceProtocol}, IN=${input.address}/max=${input.maxPacketSize}, OUT=${output?.address ?: "none"}"
+                featureReportLengths = lengths
+                selectedInterfaceInfo = "interface=${intf.id}, class=${intf.interfaceClass}, subclass=${intf.interfaceSubclass}, protocol=${intf.interfaceProtocol}, IN=${input.address}/max=${input.maxPacketSize}, OUT=${output?.address ?: "none"}, featureLengths=$lengths"
                 startPolling()
                 return "OK"
             } else {
@@ -150,8 +161,8 @@ class AndroidHidBridge(
         }
 
         conn.close()
-        selectedInterfaceInfo = "claimInterface failed: " + failures.joinToString("; ")
-        return "USB: فشل claimInterface لكل واجهات HID المرشحة: " + failures.joinToString(" | ")
+        selectedInterfaceInfo = "No compatible DualSense HID interface: " + failures.joinToString("; ")
+        return "USB: لم أجد واجهة DualSense HID بتقارير المعايرة المطلوبة: " + failures.joinToString(" | ")
     }
 
     @JavascriptInterface
@@ -164,6 +175,7 @@ class AndroidHidBridge(
         activeInterface = null
         inputEndpoint = null
         outputEndpoint = null
+        featureReportLengths = emptyMap()
         runCatching { conn?.close() }
         return true
     }
@@ -173,12 +185,12 @@ class AndroidHidBridge(
     fun receiveFeatureReport(reportId: Int): String {
         val conn = connection ?: return ""
         val intf = activeInterface ?: return ""
-        // The upstream DualSense protocol expects a 64-byte feature-report data
-        // payload. The report ID is selected in wValue and is NOT prepended to the
-        // returned DataView; byte 0 is the controller's command/status byte.
-        // Request all 64 bytes: requesting 63 truncates the final byte and makes
-        // the upstream DS5 info parser reject the report.
-        val buffer = ByteArray(FEATURE_REPORT_PAYLOAD_LENGTH)
+        val reportLength = featureReportLengths[reportId and 0xff]
+            ?: run {
+                lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} rejected: report ID absent from HID descriptor; $selectedInterfaceInfo"
+                return ""
+            }
+        val buffer = ByteArray(reportLength)
         val count = conn.controlTransfer(
             0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
             intf.id, buffer, buffer.size, 1000
@@ -194,6 +206,16 @@ class AndroidHidBridge(
     }
 
     @JavascriptInterface
+    fun getFeatureReports(): String = org.json.JSONArray().apply {
+        featureReportLengths.toSortedMap().forEach { (id, length) ->
+            put(JSONObject().apply {
+                put("reportId", id)
+                put("reportCount", length)
+            })
+        }
+    }.toString()
+
+    @JavascriptInterface
     fun getDiagnostics(): String = JSONObject().apply {
         put("lastFeatureRead", lastFeatureRead)
         put("interface", selectedInterfaceInfo)
@@ -205,17 +227,12 @@ class AndroidHidBridge(
         val conn = connection ?: return false
         val intf = activeInterface ?: return false
         val payload = runCatching { Base64.decode(payloadBase64, Base64.DEFAULT) }.getOrNull() ?: return false
-        // Android controlTransfer does not perform the report-size padding that
-        // browser HID backends apply. DualSense feature reports have fixed sizes
-        // from the HID descriptor (Report Count excludes the Report ID, which is
-        // already carried in wValue). A short 2-byte 0x80 request is discarded
-        // by the controller firmware unless the remaining bytes are zero-padded.
-        val reportLength = when (reportId and 0xff) {
-            0x09 -> 19
-            0x20, 0x22, 0x80, 0x81, 0x83, 0x84 -> 63
-            0x82 -> 9
-            0x85 -> 2
-            else -> payload.size
+        // Use the byte length decoded from this interface's actual HID report
+        // descriptor. The report ID is carried separately in wValue.
+        val reportLength = featureReportLengths[reportId and 0xff] ?: return false
+        if (payload.size > reportLength) {
+            lastFeatureRead = "SET_REPORT id=0x${reportId.toString(16)} rejected: payload=${payload.size}, descriptorLength=$reportLength; $selectedInterfaceInfo"
+            return false
         }
         val report = if (reportLength == payload.size) payload else payload.copyOf(reportLength)
         val count = conn.controlTransfer(
@@ -235,6 +252,71 @@ class AndroidHidBridge(
         packet[0] = reportId.toByte()
         System.arraycopy(payload, 0, packet, 1, payload.size)
         return conn.bulkTransfer(endpoint, packet, packet.size, 1000) == packet.size
+    }
+
+    // Fetch the HID report descriptor for this exact USB interface. Android's
+    // UsbInterface API exposes endpoints but not the parsed HID report layout.
+    private fun readHidReportDescriptor(conn: UsbDeviceConnection, intf: UsbInterface): ByteArray? {
+        val buffer = ByteArray(4096)
+        val count = conn.controlTransfer(
+            0x81, 0x06, 0x2200, intf.id, buffer, buffer.size, 1000
+        )
+        return if (count > 0) buffer.copyOf(count) else null
+    }
+
+    // Decode HID short items and calculate byte lengths for Feature reports,
+    // grouped by Report ID. Long items are skipped per the HID specification.
+    private fun parseFeatureReportLengths(descriptor: ByteArray): Map<Int, Int> {
+        data class Globals(val reportSize: Int, val reportCount: Int, val reportId: Int)
+        var reportSize = 0
+        var reportCount = 0
+        var reportId = 0
+        val stack = ArrayDeque<Globals>()
+        val bitsById = mutableMapOf<Int, Int>()
+        var offset = 0
+
+        while (offset < descriptor.size) {
+            val prefix = descriptor[offset++].toInt() and 0xff
+            if (prefix == 0xfe) {
+                if (offset + 1 >= descriptor.size) break
+                val dataLength = descriptor[offset].toInt() and 0xff
+                offset += 2 + dataLength
+                continue
+            }
+
+            val sizeCode = prefix and 0x03
+            val dataSize = when (sizeCode) { 0 -> 0; 1 -> 1; 2 -> 2; else -> 4 }
+            if (offset + dataSize > descriptor.size) break
+            var value = 0
+            for (i in 0 until dataSize) {
+                value = value or ((descriptor[offset + i].toInt() and 0xff) shl (8 * i))
+            }
+            offset += dataSize
+
+            val itemType = (prefix shr 2) and 0x03
+            val itemTag = (prefix shr 4) and 0x0f
+            if (itemType == 1) {
+                when (itemTag) {
+                    7 -> reportSize = value
+                    8 -> reportId = value
+                    9 -> reportCount = value
+                    10 -> stack.addLast(Globals(reportSize, reportCount, reportId))
+                    11 -> if (stack.isNotEmpty()) {
+                        val previous = stack.removeLast()
+                        reportSize = previous.reportSize
+                        reportCount = previous.reportCount
+                        reportId = previous.reportId
+                    }
+                }
+            } else if (itemType == 0 && itemTag == 11 && reportSize > 0 && reportCount > 0) {
+                val bits = reportSize.toLong() * reportCount.toLong()
+                if (bits <= 65536) {
+                    bitsById[reportId] = (bitsById[reportId] ?: 0) + bits.toInt()
+                }
+            }
+        }
+
+        return bitsById.mapValues { (_, bits) -> (bits + 7) / 8 }.filterValues { it > 0 }
     }
 
     private fun startPolling() {
@@ -279,7 +361,5 @@ class AndroidHidBridge(
         runCatching { activity.unregisterReceiver(permissionReceiver) }
     }
 
-    companion object {
-        private const val FEATURE_REPORT_PAYLOAD_LENGTH = 64
-    }
+
 }
