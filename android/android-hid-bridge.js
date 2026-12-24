@@ -155,10 +155,64 @@
     });
     document.body.appendChild(button);
   };
+  const copyDiagnostics = async () => {
+    const diagnostics = JSON.parse(window.AndroidHidBridge.getDiagnostics());
+    const report = [
+      "Android USB HID diagnostics",
+      "LAST SET_REPORT:",
+      diagnostics.lastFeatureWrite || "not recorded",
+      "LAST GET_REPORT:",
+      diagnostics.lastFeatureRead || "not recorded",
+      "ORDERED TRACE:",
+      ...(diagnostics.featureTrace || []),
+      "USB interface:",
+      diagnostics.interface || "unknown",
+      "USB permission: " + diagnostics.usbPermission
+    ].join("\n");
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(report);
+      } else {
+        const field = document.createElement("textarea");
+        field.value = report;
+        field.setAttribute("readonly", "");
+        Object.assign(field.style, { position: "fixed", left: "-9999px", top: "0" });
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand("copy");
+        field.remove();
+        if (!copied) throw new Error("clipboard unavailable");
+      }
+      alert("تم نسخ التشخيص. ارجع إلى المحادثة واضغط مطولاً ثم لصق.");
+    } catch (error) {
+      alert("تعذر النسخ تلقائياً: " + error + "\nاضغط USB لعرض التشخيص.");
+    }
+  };
+
+  const installCopyButton = () => {
+    if (document.getElementById("android-usb-copy")) return;
+    const button = document.createElement("button");
+    button.id = "android-usb-copy";
+    button.type = "button";
+    button.textContent = "نسخ";
+    button.setAttribute("aria-label", "نسخ تشخيص USB");
+    Object.assign(button.style, {
+      position: "fixed", right: "8px", bottom: "48px", zIndex: "2147483647",
+      padding: "7px 12px", borderRadius: "8px", border: "1px solid #888",
+      background: "#176b45", color: "#fff", fontSize: "13px", fontWeight: "600"
+    });
+    button.addEventListener("click", copyDiagnostics);
+    document.body.appendChild(button);
+  };
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", installDiagnostics, { once: true });
+    document.addEventListener("DOMContentLoaded", () => {
+      installDiagnostics();
+      installCopyButton();
+    }, { once: true });
   } else {
     installDiagnostics();
+    installCopyButton();
   }
 
   try {
