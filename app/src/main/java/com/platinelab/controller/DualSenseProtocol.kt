@@ -81,16 +81,15 @@ class DualSenseProtocol(private val connection: UsbDeviceConnection, private val
         setFeature(0x80, byteArrayOf(12, 2))
         Thread.sleep(100)
         val response = getFeature(0x81, 63)
-        if (response.size < 28 ||
-            (response[0].toInt() and 0xff) != 0x81 ||
-            (response[1].toInt() and 0xff) != 12 ||
-            ((response[2].toInt() and 0xff) != 2 && (response[2].toInt() and 0xff) != 4) ||
-            (response[3].toInt() and 0xff) != 2
+        if (response.size < 27 ||
+            (response[0].toInt() and 0xff) != 12 ||
+            ((response[1].toInt() and 0xff) != 2 && (response[1].toInt() and 0xff) != 4) ||
+            (response[2].toInt() and 0xff) != 2
         ) {
             throw IOException("لم تُرجع اليد بيانات معايرة داخلية معروفة؛ لم يتم تعديل أي شيء.")
         }
         return IntArray(12) { index ->
-            val offset = 4 + index * 2
+            val offset = 3 + index * 2
             (response[offset].toInt() and 0xff) or
                 ((response[offset + 1].toInt() and 0xff) shl 8)
         }
