@@ -12,16 +12,21 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
 import java.util.concurrent.Executors
+import kotlin.math.hypot
 
 class MainActivity : Activity() {
     private val usbManager by lazy { getSystemService(Context.USB_SERVICE) as UsbManager }
     private val executor = Executors.newSingleThreadExecutor()
     private val actionUsbPermission = "com.platinelab.controller.USB_PERMISSION"
     private var activeInterface: UsbInterface? = null
+    private var inputEndpoint: UsbEndpoint? = null
     private var usbConnection: UsbDeviceConnection? = null
     private var protocol: DualSenseProtocol? = null
+    @Volatile private var monitorRunning = false
+    private var monitorThread: Thread? = null
     private lateinit var status: TextView
     private lateinit var detail: TextView
+    private lateinit var liveReadout: TextView
     private lateinit var centerButton: Button
     private lateinit var saveButton: Button
     private lateinit var memoryButton: Button
@@ -68,6 +73,15 @@ class MainActivity : Activity() {
         content.addView(detail, cardParams())
         val connect = actionButton("اتصال باليد") { refreshDevices() }
         content.addView(connect, buttonParams())
+
+        content.addView(section("مراقبة الأنالوج مباشرة"))
+        liveReadout = cardText("بانتظار بيانات اليد…", 0xffbfc4d3.toInt(), 14f)
+        content.addView(liveReadout, cardParams())
+        content.addView(TextView(this).apply {
+            text = "القيم RAW من تقرير USB؛ الانحراف محسوب عن المنتصف النظري 128، ولا يغيّر إعدادات اليد."
+            textSize = 12f; setTextColor(0xffa5a9ba.toInt()); setPadding(4, 8, 4, 8)
+        })
+
         content.addView(section("المعايرة"))
         content.addView(TextView(this).apply {
             text = "اترك الأنالوجين دون لمس أثناء معايرة المركز. لا تنفذها إذا كانت العصا تتحرك وحدها بشكل غير ثابت."
@@ -91,7 +105,7 @@ class MainActivity : Activity() {
         log = cardText("جاهز للفحص.", 0xffbfc4d3.toInt(), 12f)
         content.addView(log, cardParams())
         content.addView(TextView(this).apply {
-            text = "Platine Controller Lab • 0.1.0\nأداة مستقلة غير تابعة لشركة Sony."
+            text = "Platine Controller Lab • 0.2.0\nأداة مستقلة غير تابعة لشركة Sony."
             textSize = 11f; gravity = Gravity.CENTER; setTextColor(0xff6f7485.toInt()); setPadding(0, 20, 0, 8)
         })
         scroll.addView(content); root.addView(scroll); setContentView(root)
@@ -129,14 +143,54 @@ class MainActivity : Activity() {
     private fun openDevice(device: UsbDevice) {
         val intf = (0 until device.interfaceCount).map { device.getInterface(it) }
             .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_HID } ?: return
+        val inEndpoint = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
+            .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+        if (inEndpoint == null) { append("واجهة HID لا تحتوي منفذ إدخال Interrupt"); return }
         val conn = usbManager.openDevice(device) ?: run { append("تعذر فتح اتصال USB"); return }
         if (!conn.claimInterface(intf, true)) { conn.close(); append("تعذر حجز واجهة HID"); return }
-        usbConnection?.close(); activeInterface = intf; usbConnection = conn
+        stopInputMonitor()
+        usbConnection?.close()
+        activeInterface = intf
+        inputEndpoint = inEndpoint
+        usbConnection = conn
         protocol = DualSenseProtocol(conn, intf)
         status.text = "● متصل عبر USB"
         detail.text = "Sony DualSense • VID 054C • PID ${device.productId.toString(16)}"
         centerButton.isEnabled = true; memoryButton.isEnabled = true; saveButton.isEnabled = false
-        append("تم الاتصال. اقرأ حالة الذاكرة قبل أي تعديل.")
+        append("تم الاتصال. بدأت قراءة تقارير الأنالوج الخام.")
+        startInputMonitor(conn, inEndpoint)
+    }
+
+    private fun startInputMonitor(conn: UsbDeviceConnection, endpoint: UsbEndpoint) {
+        monitorRunning = true
+        monitorThread = Thread {
+            val buffer = ByteArray(maxOf(64, endpoint.maxPacketSize))
+            var lastUi = 0L
+            while (monitorRunning) {
+                val count = conn.bulkTransfer(endpoint, buffer, buffer.size, 250)
+                if (count >= 5 && buffer[0].toInt() and 0xff == 0x01) {
+                    val lx = buffer[1].toInt() and 0xff
+                    val ly = buffer[2].toInt() and 0xff
+                    val rx = buffer[3].toInt() and 0xff
+                    val ry = buffer[4].toInt() and 0xff
+                    val now = System.currentTimeMillis()
+                    if (now - lastUi >= 100) {
+                        lastUi = now
+                        val leftDrift = hypot((lx - 128).toDouble(), (ly - 128).toDouble())
+                        val rightDrift = hypot((rx - 128).toDouble(), (ry - 128).toDouble())
+                        val text = "العصا اليسرى\nX: $lx   Y: $ly\nانحراف عن 128: ${"%.1f".format(leftDrift)} نقطة\n\n" +
+                            "العصا اليمنى\nX: $rx   Y: $ry\nانحراف عن 128: ${"%.1f".format(rightDrift)} نقطة"
+                        runOnUiThread { if (monitorRunning) liveReadout.text = text }
+                    }
+                }
+            }
+        }.apply { name = "DualSenseInputMonitor"; isDaemon = true; start() }
+    }
+
+    private fun stopInputMonitor() {
+        monitorRunning = false
+        monitorThread?.interrupt()
+        monitorThread = null
     }
 
     private fun queryMemory() {
@@ -200,6 +254,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        stopInputMonitor()
         runCatching { unregisterReceiver(permissionReceiver) }
         runCatching { activeInterface?.let { usbConnection?.releaseInterface(it) } }
         usbConnection?.close(); executor.shutdownNow(); super.onDestroy()
