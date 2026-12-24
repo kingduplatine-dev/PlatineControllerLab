@@ -8,7 +8,9 @@ data class AxisSummary(
     val min: Int,
     val max: Int,
     val std: Double
-)
+) {
+    val range: Int get() = max - min
+}
 
 data class StickDriftSummary(
     val samples: Int,
@@ -22,7 +24,17 @@ data class StickDriftSummary(
     val leftY: AxisSummary,
     val rightX: AxisSummary,
     val rightY: AxisSummary
-)
+) {
+    // A wide raw range means the stick was likely touched or moved during the test.
+    // This is a conservative validity guard, not a hardware fault threshold.
+    val leftMovementDetected: Boolean get() = leftX.range > STATIONARY_RANGE_LIMIT || leftY.range > STATIONARY_RANGE_LIMIT
+    val rightMovementDetected: Boolean get() = rightX.range > STATIONARY_RANGE_LIMIT || rightY.range > STATIONARY_RANGE_LIMIT
+    val isSuitableForDriftAssessment: Boolean get() = !leftMovementDetected && !rightMovementDetected
+
+    companion object {
+        const val STATIONARY_RANGE_LIMIT = 8
+    }
+}
 
 /** Raw diagnostic statistics. No deadzone, correction, or pass/fail threshold is applied. */
 class DriftTestAccumulator {
