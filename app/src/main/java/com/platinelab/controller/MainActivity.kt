@@ -343,9 +343,9 @@ class MainActivity : Activity() {
                 readCalibrationButton.isEnabled = monitorRunning
                 if (result.isSuccess) {
                     val values = result.getOrThrow()
-                    val report = "بيانات معايرة العصوين الخام (12 قيمة):\\n" +
-                        values.mapIndexed { index, value -> "[$index] $value (0x%04X)".format(value) }.joinToString("\\n") +
-                        "\\n\\nهذه قيم خام كما قرأتها اليد؛ لم يتم تفسيرها أو تعديلها."
+                    val report = "بيانات معايرة العصوين الخام (12 قيمة):\n" +
+                        values.mapIndexed { index, value -> "[$index] $value (0x%04X)".format(value) }.joinToString("\n") +
+                        "\n\nهذه قيم خام كما قرأتها اليد؛ لم يتم تفسيرها أو تعديلها."
                     detail.text = report
                     append(report)
                 } else {
