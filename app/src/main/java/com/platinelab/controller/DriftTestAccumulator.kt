@@ -3,6 +3,13 @@ package com.platinelab.controller
 import kotlin.math.hypot
 import kotlin.math.sqrt
 
+data class AxisSummary(
+    val mean: Double,
+    val min: Int,
+    val max: Int,
+    val std: Double
+)
+
 data class StickDriftSummary(
     val samples: Int,
     val leftMean: Double,
@@ -10,56 +17,60 @@ data class StickDriftSummary(
     val leftStd: Double,
     val rightMean: Double,
     val rightMax: Double,
-    val rightStd: Double
+    val rightStd: Double,
+    val leftX: AxisSummary,
+    val leftY: AxisSummary,
+    val rightX: AxisSummary,
+    val rightY: AxisSummary
 )
 
-/**
- * Collects raw stick distance from the theoretical byte midpoint (127.5).
- * This is a diagnostic baseline, not a calibrated neutral-position verdict.
- */
+/** Raw diagnostic statistics. No deadzone, correction, or pass/fail threshold is applied. */
 class DriftTestAccumulator {
-    private data class Stats(
-        var count: Int = 0,
-        var sum: Double = 0.0,
-        var sumSquares: Double = 0.0,
-        var max: Double = 0.0
-    ) {
-        fun add(value: Double) {
-            count++
-            sum += value
-            sumSquares += value * value
-            if (value > max) max = value
-        }
+    private data class Stats(var count: Int = 0, var sum: Double = 0.0, var squares: Double = 0.0,
+                             var min: Int = 255, var max: Int = 0) {
+        fun add(v: Int) { count++; sum += v; squares += v.toDouble() * v; min = minOf(min, v); max = maxOf(max, v) }
         fun mean() = if (count == 0) 0.0 else sum / count
         fun std(): Double {
             if (count == 0) return 0.0
-            val mean = mean()
-            return sqrt((sumSquares / count - mean * mean).coerceAtLeast(0.0))
+            val m = mean()
+            return sqrt((squares / count - m * m).coerceAtLeast(0.0))
         }
+        fun summary() = AxisSummary(mean(), min, max, std())
+        fun clear() { count = 0; sum = 0.0; squares = 0.0; min = 255; max = 0 }
+    }
+    private data class RadialStats(var count: Int = 0, var sum: Double = 0.0,
+                                   var squares: Double = 0.0, var max: Double = 0.0) {
+        fun add(v: Double) { count++; sum += v; squares += v * v; max = maxOf(max, v) }
+        fun mean() = if (count == 0) 0.0 else sum / count
+        fun std(): Double {
+            if (count == 0) return 0.0
+            val m = mean()
+            return sqrt((squares / count - m * m).coerceAtLeast(0.0))
+        }
+        fun clear() { count = 0; sum = 0.0; squares = 0.0; max = 0.0 }
     }
 
-    private val left = Stats()
-    private val right = Stats()
+    private val lx = Stats(); private val ly = Stats()
+    private val rx = Stats(); private val ry = Stats()
+    private val leftRadius = RadialStats(); private val rightRadius = RadialStats()
     private var count = 0
 
     @Synchronized fun reset() {
-        left.count = 0; left.sum = 0.0; left.sumSquares = 0.0; left.max = 0.0
-        right.count = 0; right.sum = 0.0; right.sumSquares = 0.0; right.max = 0.0
-        count = 0
+        lx.clear(); ly.clear(); rx.clear(); ry.clear()
+        leftRadius.clear(); rightRadius.clear(); count = 0
     }
 
     @Synchronized fun add(sample: DualSenseStickSample) {
-        left.add(hypot(sample.leftX - 127.5, sample.leftY - 127.5))
-        right.add(hypot(sample.rightX - 127.5, sample.rightY - 127.5))
+        lx.add(sample.leftX); ly.add(sample.leftY); rx.add(sample.rightX); ry.add(sample.rightY)
+        leftRadius.add(hypot(sample.leftX - 127.5, sample.leftY - 127.5))
+        rightRadius.add(hypot(sample.rightX - 127.5, sample.rightY - 127.5))
         count++
     }
 
     @Synchronized fun result(): StickDriftSummary? {
         if (count < 10) return null
-        return StickDriftSummary(
-            samples = count,
-            leftMean = left.mean(), leftMax = left.max, leftStd = left.std(),
-            rightMean = right.mean(), rightMax = right.max, rightStd = right.std()
-        )
+        return StickDriftSummary(count, leftRadius.mean(), leftRadius.max, leftRadius.std(),
+            rightRadius.mean(), rightRadius.max, rightRadius.std(),
+            lx.summary(), ly.summary(), rx.summary(), ry.summary())
     }
 }
