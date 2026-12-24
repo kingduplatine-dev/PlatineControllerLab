@@ -1,0 +1,207 @@
+package com.platinelab.controller
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.*
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.*
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val usbManager by lazy { getSystemService(Context.USB_SERVICE) as UsbManager }
+    private val executor = Executors.newSingleThreadExecutor()
+    private val actionUsbPermission = "com.platinelab.controller.USB_PERMISSION"
+    private var activeInterface: UsbInterface? = null
+    private var usbConnection: UsbDeviceConnection? = null
+    private var protocol: DualSenseProtocol? = null
+    private lateinit var status: TextView
+    private lateinit var detail: TextView
+    private lateinit var centerButton: Button
+    private lateinit var saveButton: Button
+    private lateinit var memoryButton: Button
+    private lateinit var log: TextView
+
+    private val permissionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != actionUsbPermission) return
+            val device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE) as? UsbDevice
+            if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && device != null) openDevice(device)
+            else append("تم رفض إذن USB")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xff090b12.toInt()
+        window.navigationBarColor = 0xff090b12.toInt()
+        registerReceiver(permissionReceiver, IntentFilter(actionUsbPermission))
+        buildUi()
+        refreshDevices()
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 24, 22, 24)
+            setBackgroundColor(0xff090b12.toInt())
+        }
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(TextView(this).apply {
+            text = "PLATINE  /  CONTROLLER LAB"; textSize = 12f; letterSpacing = .16f; setTextColor(0xffa99aff)
+        })
+        content.addView(TextView(this).apply {
+            text = "معايرة يد PS5"; textSize = 29f; setTextColor(-1); setPadding(0, 12, 0, 4)
+        })
+        content.addView(TextView(this).apply {
+            text = "تشخيص الأنالوجين • معايرة المركز • فحص الذاكرة"; textSize = 13f; setTextColor(0xffa5a9ba)
+        })
+        status = cardText("● غير متصل", 0xffffc36a.toInt(), 20f)
+        content.addView(status, cardParams())
+        detail = cardText("وصّل يد DualSense بكابل USB عبر OTG ثم اضغط اتصال.", 0xffc6cad7.toInt(), 14f)
+        content.addView(detail, cardParams())
+        val connect = actionButton("اتصال باليد") { refreshDevices() }
+        content.addView(connect, buttonParams())
+        content.addView(section("المعايرة"))
+        content.addView(TextView(this).apply {
+            text = "اترك الأنالوجين دون لمس أثناء معايرة المركز. لا تنفذها إذا كانت العصا تتحرك وحدها بشكل غير ثابت."
+            textSize = 13f; setTextColor(0xffa5a9ba); setPadding(2, 0, 2, 12)
+        })
+        centerButton = actionButton("معايرة مركز الأنالوجين") { runCenterCalibration() }
+        centerButton.isEnabled = false
+        content.addView(centerButton, buttonParams())
+        content.addView(section("ذاكرة اليد"))
+        memoryButton = actionButton("فحص حالة الذاكرة") { queryMemory() }
+        memoryButton.isEnabled = false
+        content.addView(memoryButton, buttonParams())
+        saveButton = actionButton("حفظ المعايرة بشكل دائم") { confirmSave() }
+        saveButton.isEnabled = false
+        content.addView(saveButton, buttonParams())
+        content.addView(TextView(this).apply {
+            text = "إصدار تجريبي: لا تفصل الكابل أثناء أي عملية. إرسال أمر الحفظ لا يثبت نجاح التخزين؛ يجب إعادة تشغيل اليد والتحقق من النتيجة."
+            textSize = 12f; setTextColor(0xffffc36a.toInt()); setPadding(4, 4, 4, 14)
+        })
+        content.addView(section("سجل العمليات"))
+        log = cardText("جاهز للفحص.", 0xffbfc4d3.toInt(), 12f)
+        content.addView(log, cardParams())
+        content.addView(TextView(this).apply {
+            text = "Platine Controller Lab • 0.1.0\nأداة مستقلة غير تابعة لشركة Sony."
+            textSize = 11f; gravity = Gravity.CENTER; setTextColor(0xff6f7485); setPadding(0, 20, 0, 8)
+        })
+        scroll.addView(content); root.addView(scroll); setContentView(root)
+    }
+
+    private fun section(text: String) = TextView(this).apply {
+        this.text = text; textSize = 17f; setTextColor(-1); setPadding(2, 24, 2, 10)
+    }
+    private fun cardText(text: String, color: Int, size: Float) = TextView(this).apply {
+        this.text = text; textSize = size; setTextColor(color); setPadding(16, 16, 16, 16); setBackgroundColor(0xff171b29.toInt())
+    }
+    private fun cardParams() = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 12, 0, 0) }
+    private fun buttonParams() = LinearLayout.LayoutParams(-1, 54).apply { setMargins(0, 8, 0, 0) }
+    private fun actionButton(text: String, action: () -> Unit) = Button(this).apply {
+        this.text = text; isAllCaps = false; textSize = 14f; setTextColor(-1); setBackgroundColor(0xff6549db.toInt())
+        setOnClickListener { action() }
+    }
+
+    private fun refreshDevices() {
+        val device = usbManager.deviceList.values.firstOrNull { it.vendorId == 0x054c && it.productId == 0x0ce6 }
+        if (device == null) {
+            status.text = "● لم يتم العثور على يد Sony متوافقة"
+            detail.text = "تأكد من كابل بيانات USB ووصلة OTG ثم أعد المحاولة."
+            append("لم يتم العثور على DualSense عبر USB"); return
+        }
+        val intf = (0 until device.interfaceCount).map { device.getInterface(it) }
+            .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_HID }
+        if (intf == null) { append("لم أجد واجهة HID"); return }
+        if (usbManager.hasPermission(device)) openDevice(device) else {
+            val pi = PendingIntent.getBroadcast(this, 0, Intent(actionUsbPermission), PendingIntent.FLAG_MUTABLE)
+            usbManager.requestPermission(device, pi); status.text = "● بانتظار إذن USB"
+        }
+    }
+
+    private fun openDevice(device: UsbDevice) {
+        val intf = (0 until device.interfaceCount).map { device.getInterface(it) }
+            .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_HID } ?: return
+        val conn = usbManager.openDevice(device) ?: run { append("تعذر فتح اتصال USB"); return }
+        if (!conn.claimInterface(intf, true)) { conn.close(); append("تعذر حجز واجهة HID"); return }
+        usbConnection?.close(); activeInterface = intf; usbConnection = conn
+        protocol = DualSenseProtocol(conn, intf)
+        status.text = "● متصل عبر USB"
+        detail.text = "Sony DualSense • VID 054C • PID ${device.productId.toString(16)}"
+        centerButton.isEnabled = true; memoryButton.isEnabled = true; saveButton.isEnabled = false
+        append("تم الاتصال. اقرأ حالة الذاكرة قبل أي تعديل.")
+    }
+
+    private fun queryMemory() {
+        val p = protocol ?: return
+        memoryButton.isEnabled = false
+        executor.execute {
+            val result = runCatching { p.queryMemoryStatus() }
+            runOnUiThread {
+                memoryButton.isEnabled = true
+                if (result.isSuccess) {
+                    val value = result.getOrThrow()
+                    detail.text = "حالة ذاكرة المعايرة: $value"
+                    saveButton.isEnabled = value.startsWith("مقفولة")
+                    append("فحص الذاكرة: $value")
+                } else { saveButton.isEnabled = false; append("فشل فحص الذاكرة: ${result.exceptionOrNull()?.message}") }
+            }
+        }
+    }
+
+    private fun runCenterCalibration() {
+        val p = protocol ?: return
+        AlertDialog.Builder(this).setTitle("معايرة مركز الأنالوجين")
+            .setMessage("ضع اليد على سطح ثابت واترك العصوين دون لمس. ستُرسل أوامر معايرة إلى اليد. هل تريد المتابعة؟")
+            .setNegativeButton("إلغاء", null).setPositiveButton("ابدأ") { _, _ ->
+                centerButton.isEnabled = false; saveButton.isEnabled = false
+                executor.execute {
+                    val result = runCatching {
+                        p.beginCenterCalibration()
+                        repeat(12) { p.takeCenterSample(); Thread.sleep(100) }
+                        p.endCenterCalibration()
+                    }
+                    runOnUiThread {
+                        centerButton.isEnabled = true
+                        if (result.isSuccess) { append("انتهت جلسة المعايرة. افحص الذاكرة ثم أعد التشغيل للتحقق."); queryMemory() }
+                        else append("فشلت المعايرة: ${result.exceptionOrNull()?.message}")
+                    }
+                }
+            }.show()
+    }
+
+    private fun confirmSave() {
+        val p = protocol ?: return
+        AlertDialog.Builder(this).setTitle("حفظ داخل اليد")
+            .setMessage("سيُرسل أمر حفظ إلى ذاكرة DualSense. لا تفصل الكابل. لا نعد العملية ناجحة حتى إعادة التشغيل والتحقق.")
+            .setNegativeButton("إلغاء", null).setPositiveButton("متابعة") { _, _ ->
+                saveButton.isEnabled = false
+                executor.execute {
+                    val result = runCatching { p.saveCalibrationPermanently() }
+                    runOnUiThread {
+                        if (result.isSuccess) append("أُرسلت أوامر الحفظ؛ أعد تشغيل اليد ثم افحص النتيجة.")
+                        else append("لم يتم تأكيد الحفظ: ${result.exceptionOrNull()?.message}")
+                        queryMemory()
+                    }
+                }
+            }.show()
+    }
+
+    private fun append(message: String) {
+        if (!::log.isInitialized) return
+        log.text = (log.text.toString() + "\n• " + message).takeLast(2500)
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(permissionReceiver) }
+        runCatching { activeInterface?.let { usbConnection?.releaseInterface(it) } }
+        usbConnection?.close(); executor.shutdownNow(); super.onDestroy()
+    }
+}
