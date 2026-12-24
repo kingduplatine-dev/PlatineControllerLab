@@ -271,16 +271,25 @@ class MainActivity : Activity() {
                         if (result == null) {
                             append("لم تصل عينات كافية؛ أعد توصيل اليد وحاول مجدداً.")
                         } else {
-                            val report = "نتيجة اختبار 10 ثوانٍ • العينات: ${result.samples}\n\n" +
-                                "العصا اليسرى\n" +
+                            val leftStatus = if (result.leftMovementDetected) "حركة مرصودة؛ نتيجة العصا اليسرى غير صالحة لتقييم الانجراف" else "لم تُرصد حركة كبيرة في العصا اليسرى"
+                            val rightStatus = if (result.rightMovementDetected) "حركة مرصودة؛ نتيجة العصا اليمنى غير صالحة لتقييم الانجراف" else "لم تُرصد حركة كبيرة في العصا اليمنى"
+                            val overallStatus = if (result.isSuitableForDriftAssessment) {
+                                "حالة الاختبار: مناسب مبدئياً لتقييم الانجراف الساكن"
+                            } else {
+                                "حالة الاختبار: غير صالح لتقييم الانجراف بسبب حركة أثناء القياس"
+                            }
+                            val report = "نتيجة اختبار 10 ثوانٍ • العينات: ${result.samples}\n" +
+                                overallStatus + "\n" +
+                                "حد كشف الحركة: أكثر من ${StickDriftSummary.STATIONARY_RANGE_LIMIT} نقاط في نطاق أي محور.\n\n" +
+                                "العصا اليسرى — ${leftStatus}\n" +
                                 "X متوسط ${"%.2f".format(result.leftX.mean)} (من ${result.leftX.min} إلى ${result.leftX.max})\n" +
                                 "Y متوسط ${"%.2f".format(result.leftY.mean)} (من ${result.leftY.min} إلى ${result.leftY.max})\n" +
                                 "البعد الشعاعي: متوسط ${"%.2f".format(result.leftMean)}، أقصى ${"%.2f".format(result.leftMax)}، تذبذب ${"%.2f".format(result.leftStd)}\n\n" +
-                                "العصا اليمنى\n" +
+                                "العصا اليمنى — ${rightStatus}\n" +
                                 "X متوسط ${"%.2f".format(result.rightX.mean)} (من ${result.rightX.min} إلى ${result.rightX.max})\n" +
                                 "Y متوسط ${"%.2f".format(result.rightY.mean)} (من ${result.rightY.min} إلى ${result.rightY.max})\n" +
                                 "البعد الشعاعي: متوسط ${"%.2f".format(result.rightMean)}، أقصى ${"%.2f".format(result.rightMax)}، تذبذب ${"%.2f".format(result.rightStd)}\n\n" +
-                                "تنبيه: هذه مقارنة مع منتصف المجال النظري 127.5 وليست حكماً نهائياً على وجود انجراف."
+                                "تنبيه: القياس مقارنة مع 127.5 النظري. نطاق المحور الكبير قد يعني لمس العصا أو تحركها؛ لا يصدر التطبيق حكماً على تلف ميكانيكي."
                             lastDriftReport = report
                             getSharedPreferences("diagnostics", MODE_PRIVATE).edit().putString("last_drift_report", report).apply()
                             copyReportButton.isEnabled = true
