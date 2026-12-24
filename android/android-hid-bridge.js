@@ -147,8 +147,8 @@
     button.addEventListener("click", () => {
       try {
         const diagnostics = JSON.parse(window.AndroidHidBridge.getDiagnostics());
-        alert("Android USB HID diagnostics\\n\\n" +
-          "LAST SET_REPORT:\\n" + (diagnostics.lastFeatureWrite || "not recorded") + "\\n\\nLAST GET_REPORT:\\n" + diagnostics.lastFeatureRead + "\\n\\nUSB permission: " + diagnostics.usbPermission);
+        alert("Android USB HID diagnostics\n\n" +
+          "LAST SET_REPORT:\n" + (diagnostics.lastFeatureWrite || "not recorded") + "\n\nLAST GET_REPORT:\n" + diagnostics.lastFeatureRead + "\n\nUSB permission: " + diagnostics.usbPermission);
       } catch (error) {
         alert("تعذر قراءة تشخيص USB: " + error);
       }
