@@ -120,6 +120,36 @@
     }
   };
 
+  // Temporary, read-only diagnostics for verifying Android USB feature-report framing.
+  const installDiagnostics = () => {
+    if (document.getElementById("android-usb-diagnostics")) return;
+    const button = document.createElement("button");
+    button.id = "android-usb-diagnostics";
+    button.type = "button";
+    button.textContent = "USB";
+    button.setAttribute("aria-label", "USB diagnostics");
+    Object.assign(button.style, {
+      position: "fixed", right: "8px", bottom: "8px", zIndex: "2147483647",
+      padding: "6px 10px", borderRadius: "8px", border: "1px solid #888",
+      background: "#202638", color: "#fff", fontSize: "12px", opacity: "0.85"
+    });
+    button.addEventListener("click", () => {
+      try {
+        const diagnostics = JSON.parse(window.AndroidHidBridge.getDiagnostics());
+        alert("Android USB HID diagnostics\\n\\n" +
+          diagnostics.lastFeatureRead + "\\n\\nUSB permission: " + diagnostics.usbPermission);
+      } catch (error) {
+        alert("تعذر قراءة تشخيص USB: " + error);
+      }
+    });
+    document.body.appendChild(button);
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installDiagnostics, { once: true });
+  } else {
+    installDiagnostics();
+  }
+
   try {
     Object.defineProperty(navigator, "hid", { configurable: true, value: androidHid });
   } catch (_) {
