@@ -24,12 +24,15 @@ class MainActivity : Activity() {
     private var protocol: DualSenseProtocol? = null
     @Volatile private var monitorRunning = false
     private var monitorThread: Thread? = null
+    @Volatile private var driftTestActive = false
+    private val driftStats = DriftTestAccumulator()
     private lateinit var status: TextView
     private lateinit var detail: TextView
     private lateinit var liveReadout: TextView
     private lateinit var leftScope: StickScopeView
     private lateinit var rightScope: StickScopeView
     private lateinit var centerButton: Button
+    private lateinit var driftTestButton: Button
     private lateinit var saveButton: Button
     private lateinit var memoryButton: Button
     private lateinit var log: TextView
@@ -96,9 +99,12 @@ class MainActivity : Activity() {
         scopes.addView(rightColumn, LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(scopes, cardParams())
         content.addView(TextView(this).apply {
-            text = "القيم RAW من تقرير USB؛ الانحراف محسوب عن المنتصف النظري 128، ولا يغيّر إعدادات اليد."
+            text = "القيم RAW من تقرير USB؛ الانحراف محسوب عن المنتصف النظري 127.5، ولا يغيّر إعدادات اليد."
             textSize = 12f; setTextColor(0xffa5a9ba.toInt()); setPadding(4, 8, 4, 8)
         })
+        driftTestButton = actionButton("اختبار الانجراف لمدة 10 ثوانٍ") { startDriftTest() }
+        driftTestButton.isEnabled = false
+        content.addView(driftTestButton, buttonParams())
 
         content.addView(section("المعايرة"))
         content.addView(TextView(this).apply {
@@ -174,7 +180,7 @@ class MainActivity : Activity() {
         protocol = DualSenseProtocol(conn, intf)
         status.text = "● متصل عبر USB"
         detail.text = "Sony DualSense • VID 054C • PID ${device.productId.toString(16)}"
-        centerButton.isEnabled = true; memoryButton.isEnabled = true; saveButton.isEnabled = false
+        centerButton.isEnabled = true; memoryButton.isEnabled = true; driftTestButton.isEnabled = true; saveButton.isEnabled = false
         append("تم الاتصال. بدأت قراءة تقارير الأنالوج الخام.")
         startInputMonitor(conn, inEndpoint)
     }
@@ -199,6 +205,7 @@ class MainActivity : Activity() {
                     val report = ByteArray(count)
                     packet.get(report)
                     val sample = DualSenseStickSample.fromUsbReport(report) ?: continue
+                    if (driftTestActive) driftStats.add(sample)
                     val now = System.currentTimeMillis()
                     if (now - lastUi >= 50) {
                         lastUi = now
@@ -228,6 +235,36 @@ class MainActivity : Activity() {
         monitorRunning = false
         monitorThread?.interrupt()
         monitorThread = null
+    }
+
+
+    private fun startDriftTest() {
+        if (driftTestActive || !monitorRunning) return
+        AlertDialog.Builder(this).setTitle("اختبار انجراف الأنالوج")
+            .setMessage("اترك العصوين دون لمس لمدة 10 ثوانٍ، وضع اليد على سطح ثابت. سيُقاس الانحراف دون تغيير أي إعداد.")
+            .setNegativeButton("إلغاء", null).setPositiveButton("ابدأ الاختبار") { _, _ ->
+                driftStats.reset()
+                driftTestActive = true
+                driftTestButton.isEnabled = false
+                append("بدأ اختبار الانجراف لمدة 10 ثوانٍ. لا تلمس العصوين.")
+                executor.execute {
+                    Thread.sleep(10_000)
+                    driftTestActive = false
+                    val result = driftStats.result()
+                    runOnUiThread {
+                        driftTestButton.isEnabled = monitorRunning
+                        if (result == null) {
+                            append("لم تصل عينات كافية؛ أعد توصيل اليد وحاول مجدداً.")
+                        } else {
+                            val report = "اختبار 10 ثوانٍ • عينات: ${result.samples}\\n" +
+                                "يسرى: متوسط ${"%.2f".format(result.leftMean)} | أقصى ${"%.2f".format(result.leftMax)} | تذبذب ${"%.2f".format(result.leftStd)}\\n" +
+                                "يمنى: متوسط ${"%.2f".format(result.rightMean)} | أقصى ${"%.2f".format(result.rightMax)} | تذبذب ${"%.2f".format(result.rightStd)}"
+                            liveReadout.text = report
+                            append("اكتمل الاختبار. المتوسط والأقصى يقيسان البعد عن المنتصف النظري 127.5؛ التذبذب هو الانحراف المعياري للمسافة.")
+                        }
+                    }
+                }
+            }.show()
     }
 
     private fun queryMemory() {
