@@ -50,8 +50,26 @@ class DualSenseProtocol(private val connection: UsbDeviceConnection, private val
     fun takeCenterSample() = sendAndVerifyCenter(3)
     fun endCenterCalibration() = sendAndVerifyCenter(2)
 
-    fun queryMemoryStatus(): String =
-        "قراءة حالة NVS لم تُفعّل بعد لتجنب تفسير رد غير موثّق على أنه آمن."
+    /**
+     * Read-only NVS status query referenced by the upstream DualShock Calibration GUI.
+     * This does not unlock NVS or write calibration data.
+     */
+    fun queryMemoryStatus(): String {
+        setFeature(0x80, byteArrayOf(3, 3))
+        val response = getFeature(0x81, 63)
+        if (response.size < 4) throw IOException("استجابة حالة الذاكرة أقصر من المتوقع")
+        val code = ((response[0].toInt() and 0xff) shl 24) or
+            ((response[1].toInt() and 0xff) shl 16) or
+            ((response[2].toInt() and 0xff) shl 8) or
+            (response[3].toInt() and 0xff)
+        return when (code) {
+            0x15010100 -> "تغييرات بانتظار إعادة تشغيل اليد (pending reboot) — لم يتم حفظها بشكل دائم."
+            0x03030201 -> "الذاكرة مقفلة (locked)."
+            0x03030200 -> "الذاكرة مفتوحة (unlocked) — لا تكتب أي بيانات."
+            1, 2 -> "حالة الذاكرة غير معروفة (code=$code)."
+            else -> "رد غير معروف من الذاكرة: 0x%08X".format(code)
+        }
+    }
 
     fun saveCalibrationPermanently(): Nothing =
         throw IOException("الحفظ الدائم معطّل مؤقتاً حتى اختبار قفل/فتح NVS والتحقق من Firmware اليد.")
