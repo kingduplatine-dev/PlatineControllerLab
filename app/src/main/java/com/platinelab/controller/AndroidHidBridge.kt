@@ -247,15 +247,20 @@ class AndroidHidBridge(
             lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} rejected: payload=${payload.size}, descriptorLength=$reportLength; $selectedInterfaceInfo"
             return false
         }
-        val report = if (reportLength == payload.size) payload else payload.copyOf(reportLength)
+        val reportPayload = if (reportLength == payload.size) payload else payload.copyOf(reportLength)
+        // Android UsbDeviceConnection sends the raw USB control data stage. For a numbered
+        // HID report, that data stage starts with the report-ID byte; wValue also identifies
+        // the report type and ID. WebHID callers omit this byte, so add it only at this layer.
+        val report = ByteArray(reportPayload.size + 1)
+        report[0] = (reportId and 0xff).toByte()
+        reportPayload.copyInto(report, destinationOffset = 1)
         val count = conn.controlTransfer(
             0x21, 0x09, (0x03 shl 8) or (reportId and 0xff),
             intf.id, report, report.size, 1000
         )
         val hex = report.take(16).joinToString(" ") { "%02X".format(it) }
-        lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size}, padded=${report.size}, returned=$count, bytes=[$hex]; $selectedInterfaceInfo"
-        val payloadHex = payload.take(16).joinToString(" ") { "%02X".format(it) }
-        traceFeature("SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size} bytes=[$payloadHex] returned=$count")
+        lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size}, usbData=${report.size}, returned=$count, bytes=[$hex]; $selectedInterfaceInfo"
+        traceFeature("SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size} usbData=${report.size} bytes=[$hex] returned=$count")
         return count == report.size
     }
 
