@@ -140,8 +140,8 @@ if needle not in s:
 s = s.replace(needle, insert, 1)
 anchor = "  _initEventListeners() {\n"
 methods = """  async _installFineTuneBackup(currentValues) {
-    const serial = await this.controller.getSerialNumber().catch(() => null);
-    const identity = String(serial || "unknown").trim();
+    // This controller wrapper has no getSerialNumber() API; keep one local backup slot.
+    const identity = "local-controller";
     const key = "platine_finetune_backup_v1_" + identity;
     const valid = values => Array.isArray(values) && values.length === 12 && values.every(v => Number.isInteger(v) && v >= 0 && v <= 65535);
     if (!valid(currentValues)) return;
@@ -161,7 +161,7 @@ methods = """  async _installFineTuneBackup(currentValues) {
     const panel = document.createElement("section");
     panel.id = "platine-finetune-backup";
     panel.className = "alert alert-secondary mt-3";
-    panel.innerHTML = '<div style="font-weight:700;margin-bottom:8px">نسخة احتياطية لمعايرة Fine-tune</div><div style="font-size:12px;margin-bottom:10px">تحفظ 12 قيمة Fine-tune لهذا الرقم التسلسلي فقط، ولا تشمل جميع بيانات NVS.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline-primary" id="platine-backup-save">حفظ نسخة الآن</button><button type="button" class="btn btn-outline-warning" id="platine-backup-restore">استعادة النسخة</button></div><div id="platine-backup-status" style="margin-top:8px;font-size:12px" aria-live="polite"></div>';
+    panel.innerHTML = '<div style="font-weight:700;margin-bottom:8px">نسخة احتياطية لمعايرة Fine-tune</div><div style="font-size:12px;margin-bottom:10px">تحفظ 12 قيمة Fine-tune لهذه اليد في هذا التطبيق، ولا تشمل جميع بيانات NVS.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline-primary" id="platine-backup-save">حفظ نسخة الآن</button><button type="button" class="btn btn-outline-warning" id="platine-backup-restore">استعادة النسخة</button></div><div id="platine-backup-status" style="margin-top:8px;font-size:12px" aria-live="polite"></div>';
     body.appendChild(panel);
     const status = message => { document.getElementById("platine-backup-status").textContent = message; };
     document.getElementById("platine-backup-save").addEventListener("click", async () => {
