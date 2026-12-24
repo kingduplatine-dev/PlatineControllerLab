@@ -33,6 +33,7 @@ class AndroidHidBridge(
     private var pollThread: Thread? = null
     private val polling = AtomicBoolean(false)
     @Volatile private var lastFeatureRead = "No feature report read yet"
+    @Volatile private var lastFeatureWrite = "No feature report sent yet"
     @Volatile private var selectedInterfaceInfo = "Not opened"
     @Volatile private var featureReportLengths: Map<Int, Int> = emptyMap()
 
@@ -199,7 +200,7 @@ class AndroidHidBridge(
             intf.id, buffer, buffer.size, 1000
         )
         if (count <= 0) {
-            lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} returned=$count; $selectedInterfaceInfo"
+            lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} wValue=0x${((0x03 shl 8) or (reportId and 0xff)).toString(16)} returned=$count; $selectedInterfaceInfo"
             return ""
         }
         val reportData = buffer.copyOf(count)
@@ -221,6 +222,7 @@ class AndroidHidBridge(
     @JavascriptInterface
     fun getDiagnostics(): String = JSONObject().apply {
         put("lastFeatureRead", lastFeatureRead)
+        put("lastFeatureWrite", lastFeatureWrite)
         put("interface", selectedInterfaceInfo)
         put("usbPermission", pendingDevice?.let { usbManager.hasPermission(it) } ?: false)
     }.toString()
@@ -234,7 +236,7 @@ class AndroidHidBridge(
         // descriptor. The report ID is carried separately in wValue.
         val reportLength = featureReportLengths[reportId and 0xff] ?: return false
         if (payload.size > reportLength) {
-            lastFeatureRead = "SET_REPORT id=0x${reportId.toString(16)} rejected: payload=${payload.size}, descriptorLength=$reportLength; $selectedInterfaceInfo"
+            lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} rejected: payload=${payload.size}, descriptorLength=$reportLength; $selectedInterfaceInfo"
             return false
         }
         val report = if (reportLength == payload.size) payload else payload.copyOf(reportLength)
@@ -242,7 +244,8 @@ class AndroidHidBridge(
             0x21, 0x09, (0x03 shl 8) or (reportId and 0xff),
             intf.id, report, report.size, 1000
         )
-        lastFeatureRead = "SET_REPORT id=0x${reportId.toString(16)} sent=${report.size} returned=$count; $selectedInterfaceInfo"
+        val hex = report.take(16).joinToString(" ") { "%02X".format(it) }
+        lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size}, padded=${report.size}, returned=$count, bytes=[$hex]; $selectedInterfaceInfo"
         return count == report.size
     }
 
