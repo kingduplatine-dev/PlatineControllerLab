@@ -17,7 +17,12 @@ needle = '<script type="module" src="js/core.js"></script>'
 replacement = '<script src="android-hid-bridge.js"></script>\n' + needle
 if needle not in html:
     raise SystemExit("Could not locate upstream core.js script tag")
-path.write_text(html.replace(needle, replacement, 1), encoding="utf-8")
+html = html.replace(needle, replacement, 1)
+css_needle = '<link rel="stylesheet" href="css/finetune.css">'
+css_replacement = css_needle + '\\n<link rel="stylesheet" href="mobile.css">'
+if css_needle not in html:
+    raise SystemExit("Could not locate upstream finetune.css link")
+path.write_text(html.replace(css_needle, css_replacement, 1), encoding="utf-8")
 PY
 
 (cd "$WORK_DIR" && npm ci && npm run build:prod)
