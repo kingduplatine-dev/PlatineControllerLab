@@ -71,6 +71,31 @@ class DualSenseProtocol(private val connection: UsbDeviceConnection, private val
         }
     }
 
+
+    /**
+     * Read-only request for the in-memory stick-module calibration block.
+     * Mirrors the upstream GET command (device 12, action 2); no write/unlock is performed.
+     * Values are returned raw because their semantic mapping is not fully documented here.
+     */
+    fun readInMemoryCalibration(): IntArray {
+        setFeature(0x80, byteArrayOf(12, 2))
+        Thread.sleep(100)
+        val response = getFeature(0x81, 63)
+        if (response.size < 28 ||
+            (response[0].toInt() and 0xff) != 0x81 ||
+            (response[1].toInt() and 0xff) != 12 ||
+            ((response[2].toInt() and 0xff) != 2 && (response[2].toInt() and 0xff) != 4) ||
+            (response[3].toInt() and 0xff) != 2
+        ) {
+            throw IOException("لم تُرجع اليد بيانات معايرة داخلية معروفة؛ لم يتم تعديل أي شيء.")
+        }
+        return IntArray(12) { index ->
+            val offset = 4 + index * 2
+            (response[offset].toInt() and 0xff) or
+                ((response[offset + 1].toInt() and 0xff) shl 8)
+        }
+    }
+
     fun saveCalibrationPermanently(): Nothing =
         throw IOException("الحفظ الدائم معطّل مؤقتاً حتى اختبار قفل/فتح NVS والتحقق من Firmware اليد.")
 }
