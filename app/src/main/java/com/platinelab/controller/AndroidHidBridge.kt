@@ -32,6 +32,8 @@ class AndroidHidBridge(
     private var outputEndpoint: UsbEndpoint? = null
     private var pollThread: Thread? = null
     private val polling = AtomicBoolean(false)
+    // Serialize USB control and endpoint I/O on the shared UsbDeviceConnection.
+    private val usbIoLock = Any()
     @Volatile private var lastFeatureRead = "No feature report read yet"
     @Volatile private var lastFeatureWrite = "No feature report sent yet"
     private val featureTrace = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -201,10 +203,12 @@ class AndroidHidBridge(
         // response can also carry the report-ID byte at offset 0. WebHID exposes
         // that byte when the device returns it (the upstream DS5 parser expects it).
         val buffer = ByteArray(reportLength + 1)
-        val count = conn.controlTransfer(
-            0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
-            intf.id, buffer, buffer.size, 1000
-        )
+        val count = synchronized(usbIoLock) {
+            conn.controlTransfer(
+                0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
+                intf.id, buffer, buffer.size, 1000
+            )
+        }
         if (count <= 0) {
             lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} wValue=0x${((0x03 shl 8) or (reportId and 0xff)).toString(16)} returned=$count; $selectedInterfaceInfo"
             return ""
@@ -254,10 +258,12 @@ class AndroidHidBridge(
         val report = ByteArray(reportPayload.size + 1)
         report[0] = (reportId and 0xff).toByte()
         reportPayload.copyInto(report, destinationOffset = 1)
-        val count = conn.controlTransfer(
-            0x21, 0x09, (0x03 shl 8) or (reportId and 0xff),
-            intf.id, report, report.size, 1000
-        )
+        val count = synchronized(usbIoLock) {
+            conn.controlTransfer(
+                0x21, 0x09, (0x03 shl 8) or (reportId and 0xff),
+                intf.id, report, report.size, 1000
+            )
+        }
         val hex = report.take(16).joinToString(" ") { "%02X".format(it) }
         lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size}, usbData=${report.size}, returned=$count, bytes=[$hex]; $selectedInterfaceInfo"
         traceFeature("SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size} usbData=${report.size} bytes=[$hex] returned=$count")
@@ -272,16 +278,20 @@ class AndroidHidBridge(
         val packet = ByteArray(payload.size + 1)
         packet[0] = reportId.toByte()
         System.arraycopy(payload, 0, packet, 1, payload.size)
-        return conn.bulkTransfer(endpoint, packet, packet.size, 1000) == packet.size
+        return synchronized(usbIoLock) {
+            conn.bulkTransfer(endpoint, packet, packet.size, 1000) == packet.size
+        }
     }
 
     // Fetch the HID report descriptor for this exact USB interface. Android's
     // UsbInterface API exposes endpoints but not the parsed HID report layout.
     private fun readHidReportDescriptor(conn: UsbDeviceConnection, intf: UsbInterface): ByteArray? {
         val buffer = ByteArray(4096)
-        val count = conn.controlTransfer(
-            0x81, 0x06, 0x2200, intf.id, buffer, buffer.size, 1000
-        )
+        val count = synchronized(usbIoLock) {
+            conn.controlTransfer(
+                0x81, 0x06, 0x2200, intf.id, buffer, buffer.size, 1000
+            )
+        }
         return if (count > 0) buffer.copyOf(count) else null
     }
 
@@ -347,8 +357,18 @@ class AndroidHidBridge(
         polling.set(true)
         pollThread = Thread({
             val packet = ByteArray(maxOf(endpoint.maxPacketSize, 64))
+            var consecutiveReadErrors = 0
             while (polling.get()) {
-                val count = conn.bulkTransfer(endpoint, packet, packet.size, 100)
+                val count = synchronized(usbIoLock) {
+                    conn.bulkTransfer(endpoint, packet, packet.size, 100)
+                }
+                if (count < 0) {
+                    // A short polling timeout is not proof of a physical disconnect.
+                    consecutiveReadErrors++
+                    if (consecutiveReadErrors >= 10) break
+                    continue
+                }
+                consecutiveReadErrors = 0
                 if (count > 1) {
                     val reportId = packet[0].toInt() and 0xff
                     val payload = Base64.encodeToString(packet.copyOfRange(1, count), Base64.NO_WRAP)
@@ -358,8 +378,6 @@ class AndroidHidBridge(
                             "window.__androidHidInput && window.__androidHidInput($reportId,$safe)", null
                         )
                     }
-                } else if (count < 0) {
-                    break
                 }
             }
             if (polling.get()) {
@@ -373,7 +391,11 @@ class AndroidHidBridge(
 
     private fun stopPolling() {
         polling.set(false)
-        pollThread?.interrupt()
+        val thread = pollThread
+        thread?.interrupt()
+        if (thread != null && thread !== Thread.currentThread()) {
+            runCatching { thread.join(350) }
+        }
         pollThread = null
     }
 
