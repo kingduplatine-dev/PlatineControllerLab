@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.*
@@ -34,9 +36,11 @@ class MainActivity : Activity() {
     private lateinit var rightScope: StickScopeView
     private lateinit var centerButton: Button
     private lateinit var driftTestButton: Button
+    private lateinit var copyReportButton: Button
     private lateinit var saveButton: Button
     private lateinit var memoryButton: Button
     private lateinit var log: TextView
+    private var lastDriftReport: String? = null
 
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -106,6 +110,10 @@ class MainActivity : Activity() {
         driftTestButton = actionButton("اختبار الانجراف لمدة 10 ثوانٍ") { startDriftTest() }
         driftTestButton.isEnabled = false
         content.addView(driftTestButton, buttonParams())
+        copyReportButton = actionButton("نسخ آخر تقرير") { copyLastReport() }
+        lastDriftReport = getSharedPreferences("diagnostics", MODE_PRIVATE).getString("last_drift_report", null)
+        copyReportButton.isEnabled = lastDriftReport != null
+        content.addView(copyReportButton, buttonParams())
 
         content.addView(section("المعايرة"))
         content.addView(TextView(this).apply {
@@ -273,6 +281,9 @@ class MainActivity : Activity() {
                                 "Y متوسط ${"%.2f".format(result.rightY.mean)} (من ${result.rightY.min} إلى ${result.rightY.max})\n" +
                                 "البعد الشعاعي: متوسط ${"%.2f".format(result.rightMean)}، أقصى ${"%.2f".format(result.rightMax)}، تذبذب ${"%.2f".format(result.rightStd)}\n\n" +
                                 "تنبيه: هذه مقارنة مع منتصف المجال النظري 127.5 وليست حكماً نهائياً على وجود انجراف."
+                            lastDriftReport = report
+                            getSharedPreferences("diagnostics", MODE_PRIVATE).edit().putString("last_drift_report", report).apply()
+                            copyReportButton.isEnabled = true
                             liveReadout.text = report
                             append(report)
                             append("اكتمل الاختبار. احتفظ بهذه النتيجة للمقارنة بعد المعايرة.")
@@ -280,6 +291,17 @@ class MainActivity : Activity() {
                     }
                 }
             }.show()
+    }
+
+    private fun copyLastReport() {
+        val report = lastDriftReport
+        if (report.isNullOrBlank()) {
+            Toast.makeText(this, "لا يوجد تقرير محفوظ بعد", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Platine drift report", report))
+        Toast.makeText(this, "تم نسخ التقرير؛ الصقه هنا في المحادثة", Toast.LENGTH_LONG).show()
     }
 
     private fun queryMemory() {
