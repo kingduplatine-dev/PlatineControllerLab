@@ -153,7 +153,11 @@ class AndroidHidBridge(
     fun receiveFeatureReport(reportId: Int): String {
         val conn = connection ?: return ""
         val intf = activeInterface ?: return ""
-        val buffer = ByteArray(FEATURE_REPORT_LENGTH)
+        // USB HID GET_REPORT data stage carries the report payload; unlike WebHID's
+        // DataView, Android's controlTransfer does not reliably include the report-ID
+        // byte in that payload. Ask for the 63 payload bytes, then expose the WebHID
+        // shape (report ID + payload) expected by the upstream controller code.
+        val buffer = ByteArray(FEATURE_REPORT_PAYLOAD_LENGTH)
         val count = conn.controlTransfer(
             0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
             intf.id, buffer, buffer.size, 1000
@@ -162,10 +166,15 @@ class AndroidHidBridge(
             lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} returned=$count; $selectedInterfaceInfo"
             return ""
         }
-        val actual = buffer.copyOf(count)
-        val hex = actual.take(64).joinToString(" ") { "%02X".format(it) }
-        lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} length=$count bytes=[$hex]; $selectedInterfaceInfo"
-        return Base64.encodeToString(actual, Base64.NO_WRAP)
+        val received = buffer.copyOf(count)
+        val webHidReport = if (received.isNotEmpty() && (received[0].toInt() and 0xff) == (reportId and 0xff)) {
+            received
+        } else {
+            byteArrayOf(reportId.toByte()) + received
+        }
+        val hex = webHidReport.take(64).joinToString(" ") { "%02X".format(it) }
+        lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} usbPayload=$count webHidLength=${webHidReport.size} bytes=[$hex]; $selectedInterfaceInfo"
+        return Base64.encodeToString(webHidReport, Base64.NO_WRAP)
     }
 
     @JavascriptInterface
@@ -241,6 +250,6 @@ class AndroidHidBridge(
     }
 
     companion object {
-        private const val FEATURE_REPORT_LENGTH = 64
+        private const val FEATURE_REPORT_PAYLOAD_LENGTH = 63
     }
 }
