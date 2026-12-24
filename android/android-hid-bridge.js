@@ -27,7 +27,8 @@
     }
 
     async open() {
-      if (!window.AndroidHidBridge.openDevice()) throw new Error("تعذر فتح واجهة USB HID");
+      const result = window.AndroidHidBridge.openDevice();
+      if (result !== "OK") throw new Error(result || "تعذر فتح واجهة USB HID");
       this.opened = true;
     }
 
