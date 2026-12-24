@@ -1,0 +1,95 @@
+/* Phone layout tuning for Redmi 9 / narrow Android screens. Keeps upstream UI and controls intact. */
+html, body {
+  width: 100%;
+  min-width: 0 !important;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-x: none;
+}
+body {
+  font-size: 14px;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.container, .container-fluid, .row, [class*="col-"] {
+  min-width: 0 !important;
+  max-width: 100%;
+}
+.container {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+.navbar .container-fluid {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.navbar-brand {
+  max-width: calc(100vw - 100px);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 1rem;
+}
+#mainmenu { padding-left: 0 !important; padding-right: 0 !important; }
+#mainTabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+#mainTabs .nav-link { white-space: nowrap; padding: .55rem .7rem; }
+.card, .modal-content { max-width: 100%; }
+.card-body { padding: .8rem; }
+.btn, .form-control, .form-select, .form-check-input {
+  min-height: 42px;
+}
+.btn { white-space: normal; }
+#controller-svg-container, #controller-svg-placeholder {
+  max-width: 100%;
+  overflow: hidden;
+}
+#controller-svg-placeholder svg {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100%;
+}
+.modal {
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+.modal-dialog {
+  width: auto;
+  max-width: 100%;
+  margin: .5rem auto;
+}
+.modal-content {
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+}
+.modal-body {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+pre, code, table { max-width: 100%; }
+.table-responsive { overflow-x: auto; }
+@media (max-width: 600px) {
+  body { font-size: 13px; }
+  .container { padding-left: 8px !important; padding-right: 8px !important; }
+  .navbar { padding: .35rem .5rem; }
+  .navbar .container-fluid { padding-left: 0; padding-right: 0; }
+  .navbar-brand { font-size: .92rem; }
+  .card-header { padding: .65rem .75rem; }
+  .card-body { padding: .65rem; }
+  #onlinebar .row { display: flex; flex-wrap: wrap; }
+  #onlinebar .row > div { width: 100%; }
+  #d-bat { text-align: left !important; }
+  #quick-tests-div { justify-content: stretch !important; }
+  #quick-tests-div .btn { width: 100%; }
+  .vstack .btn-group { width: 100%; }
+  .modal-dialog { margin: .25rem auto; }
+}
+@media (max-width: 380px) {
+  #mainTabs .nav-link { padding: .45rem .5rem; font-size: .82rem; }
+  .btn { padding: .45rem .6rem; }
+}
