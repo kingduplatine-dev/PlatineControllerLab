@@ -164,25 +164,38 @@ class MainActivity : Activity() {
     private fun startInputMonitor(conn: UsbDeviceConnection, endpoint: UsbEndpoint) {
         monitorRunning = true
         monitorThread = Thread {
-            val buffer = ByteArray(maxOf(64, endpoint.maxPacketSize))
-            var lastUi = 0L
-            while (monitorRunning) {
-                val count = conn.bulkTransfer(endpoint, buffer, buffer.size, 250)
-                if (count >= 5 && buffer[0].toInt() and 0xff == 0x01) {
-                    val lx = buffer[1].toInt() and 0xff
-                    val ly = buffer[2].toInt() and 0xff
-                    val rx = buffer[3].toInt() and 0xff
-                    val ry = buffer[4].toInt() and 0xff
+            val request = UsbRequest()
+            val packet = java.nio.ByteBuffer.allocate(maxOf(64, endpoint.maxPacketSize))
+            try {
+                if (!request.initialize(conn, endpoint)) throw IllegalStateException("تعذر تهيئة قارئ USB")
+                var lastUi = 0L
+                while (monitorRunning) {
+                    packet.clear()
+                    if (!request.queue(packet)) throw IllegalStateException("تعذر طلب تقرير الأنالوج")
+                    val completed = conn.requestWait()
+                    if (!monitorRunning) break
+                    if (completed !== request) continue
+                    packet.flip()
+                    val count = packet.remaining()
+                    if (count < 5) continue
+                    val report = ByteArray(count)
+                    packet.get(report)
+                    val sample = DualSenseStickSample.fromUsbReport(report) ?: continue
                     val now = System.currentTimeMillis()
                     if (now - lastUi >= 100) {
                         lastUi = now
-                        val leftDrift = hypot((lx - 128).toDouble(), (ly - 128).toDouble())
-                        val rightDrift = hypot((rx - 128).toDouble(), (ry - 128).toDouble())
-                        val text = "العصا اليسرى\nX: $lx   Y: $ly\nانحراف عن 128: ${"%.1f".format(leftDrift)} نقطة\n\n" +
-                            "العصا اليمنى\nX: $rx   Y: $ry\nانحراف عن 128: ${"%.1f".format(rightDrift)} نقطة"
+                        val leftDrift = hypot((sample.leftX - 128).toDouble(), (sample.leftY - 128).toDouble())
+                        val rightDrift = hypot((sample.rightX - 128).toDouble(), (sample.rightY - 128).toDouble())
+                        val text = "العصا اليسرى\\nX: ${sample.leftX}   Y: ${sample.leftY}\\nانحراف عن 128: ${"%.1f".format(leftDrift)} نقطة\\n\\n" +
+                            "العصا اليمنى\\nX: ${sample.rightX}   Y: ${sample.rightY}\\nانحراف عن 128: ${"%.1f".format(rightDrift)} نقطة"
                         runOnUiThread { if (monitorRunning) liveReadout.text = text }
                     }
                 }
+            } catch (e: Exception) {
+                if (monitorRunning) runOnUiThread { append("توقفت قراءة الأنالوج: ${e.message}") }
+            } finally {
+                runCatching { request.cancel() }
+                request.close()
             }
         }.apply { name = "DualSenseInputMonitor"; isDaemon = true; start() }
     }
