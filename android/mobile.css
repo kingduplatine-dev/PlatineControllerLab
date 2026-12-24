@@ -102,3 +102,127 @@ pre, code, table { max-width: 100%; }
   #stickCanvas { max-width: 100%; height: auto; }
   #quick-center-calib-group, #range-calib-group { flex-wrap: nowrap; }
 }
+
+
+/* Android phone usability fixes: keep the connection action visible and prevent
+   the informational warning from covering the page on short screens. */
+@media (max-width: 767.98px) {
+  html, body {
+    min-height: 100%;
+    overflow-x: clip !important;
+  }
+
+  /* The upstream unsupported-browser notice is not applicable to our native
+     Android HID bridge. If displayed, keep it in document flow, never floating
+     over the Connect button or calibration controls. */
+  #missinghid {
+    position: static !important;
+    inset: auto !important;
+    display: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: .5rem 0 !important;
+    z-index: auto !important;
+  }
+
+  #offlinebar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .65rem;
+    width: 100%;
+    padding: .85rem !important;
+    margin: .5rem 0 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .75rem;
+    background: var(--bs-tertiary-bg);
+  }
+  #offlinebar p {
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  #btnconnect {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    min-height: 50px !important;
+    margin: .15rem 0 !important;
+    font-size: 1rem;
+    font-weight: 600;
+    z-index: 2;
+  }
+  #offlinebar br { display: none; }
+
+  #onlinebar {
+    width: 100%;
+    padding: .75rem !important;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .75rem;
+  }
+  #onlinebar > .btn { width: 100%; }
+
+  #mainmenu {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  #controller-content > .row {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  #controller-content .vstack {
+    min-width: 0 !important;
+  }
+  #quick-center-calib-group,
+  #range-calib-group {
+    width: 100%;
+    min-width: 0;
+  }
+  #quick-center-calib-group .btn,
+  #range-calib-group .btn {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #savechanges, #restore-calibration-btn, #resetBtn, #ds5finetune {
+    width: 100%;
+  }
+
+  /* Keep warning/info cards readable without obscuring the page. */
+  .alert, .toast, .popover, .tooltip {
+    max-width: calc(100vw - 24px);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 420px) {
+  .navbar-brand {
+    max-width: calc(100vw - 82px);
+    font-size: .88rem !important;
+    line-height: 1.2;
+  }
+  .navbar .container-fluid { align-items: center; }
+  #mainTabs {
+    margin-left: -2px;
+    margin-right: -2px;
+  }
+  #mainTabs .nav-link {
+    padding: .5rem .55rem !important;
+    font-size: .78rem;
+  }
+  #stickCanvas {
+    width: min(300px, calc(100vw - 64px)) !important;
+    height: auto !important;
+  }
+  #controller-svg-placeholder svg {
+    max-height: 34vh;
+  }
+}
+
+/* Never let the floating USB diagnostics controls cover app actions. */
+#android-usb-diagnostics,
+#android-usb-copy {
+  right: max(8px, env(safe-area-inset-right)) !important;
+  bottom: max(8px, env(safe-area-inset-bottom)) !important;
+}
+#android-usb-copy { bottom: max(52px, calc(env(safe-area-inset-bottom) + 44px)) !important; }
