@@ -41,6 +41,32 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
+      - name: Verify APK contents
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          with zipfile.ZipFile(apk) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt APK entry: {bad}")
+              names = set(z.namelist())
+              required = ["AndroidManifest.xml", "classes.dex", "assets/www/index.html", "assets/www/android-hid-bridge.js"]
+              missing = [x for x in required if x not in names]
+              if missing:
+                  raise SystemExit(f"Missing APK entries: {missing}")
+              js_files = [n for n in names if n.startswith("assets/www/app-") and n.endswith(".js")]
+              if not js_files:
+                  raise SystemExit("Bundled application JavaScript not found")
+              js = "\\n".join(z.read(n).decode("utf-8", "ignore") for n in js_files)
+              for label in ["حفظ نسخة الآن", "استعادة النسخة"]:
+                  if label not in js:
+                      raise SystemExit(f"Missing expected UI label: {label}")
+              if "local-controller" not in js:
+                  raise SystemExit("Fine-tune backup initialization marker missing")
+          print("APK archive, Android manifest, DEX, USB bridge, web assets and backup UI checks passed.")
+          PY
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -53,7 +79,9 @@ jobs:
     name: Android emulator smoke test
     needs: build-apk
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 35
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
       - uses: actions/checkout@v4
 
