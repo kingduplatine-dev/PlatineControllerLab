@@ -27,6 +27,8 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var detail: TextView
     private lateinit var liveReadout: TextView
+    private lateinit var leftScope: StickScopeView
+    private lateinit var rightScope: StickScopeView
     private lateinit var centerButton: Button
     private lateinit var saveButton: Button
     private lateinit var memoryButton: Button
@@ -77,6 +79,22 @@ class MainActivity : Activity() {
         content.addView(section("مراقبة الأنالوج مباشرة"))
         liveReadout = cardText("بانتظار بيانات اليد…", 0xffbfc4d3.toInt(), 14f)
         content.addView(liveReadout, cardParams())
+        val scopes = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(0xff171b29.toInt())
+            setPadding(8, 8, 8, 8)
+        }
+        val leftColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        val rightColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        leftColumn.addView(section("يسرى"))
+        rightColumn.addView(section("يمنى"))
+        leftScope = StickScopeView(this)
+        rightScope = StickScopeView(this)
+        leftColumn.addView(leftScope, LinearLayout.LayoutParams(0, 170).apply { width = 0; weight = 1f })
+        rightColumn.addView(rightScope, LinearLayout.LayoutParams(0, 170).apply { width = 0; weight = 1f })
+        scopes.addView(leftColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        scopes.addView(rightColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(scopes, cardParams())
         content.addView(TextView(this).apply {
             text = "القيم RAW من تقرير USB؛ الانحراف محسوب عن المنتصف النظري 128، ولا يغيّر إعدادات اليد."
             textSize = 12f; setTextColor(0xffa5a9ba.toInt()); setPadding(4, 8, 4, 8)
@@ -182,13 +200,19 @@ class MainActivity : Activity() {
                     packet.get(report)
                     val sample = DualSenseStickSample.fromUsbReport(report) ?: continue
                     val now = System.currentTimeMillis()
-                    if (now - lastUi >= 100) {
+                    if (now - lastUi >= 50) {
                         lastUi = now
-                        val leftDrift = hypot((sample.leftX - 128).toDouble(), (sample.leftY - 128).toDouble())
-                        val rightDrift = hypot((sample.rightX - 128).toDouble(), (sample.rightY - 128).toDouble())
-                        val text = "العصا اليسرى\\nX: ${sample.leftX}   Y: ${sample.leftY}\\nانحراف عن 128: ${"%.1f".format(leftDrift)} نقطة\\n\\n" +
-                            "العصا اليمنى\\nX: ${sample.rightX}   Y: ${sample.rightY}\\nانحراف عن 128: ${"%.1f".format(rightDrift)} نقطة"
-                        runOnUiThread { if (monitorRunning) liveReadout.text = text }
+                        val leftDrift = hypot((sample.leftX - 127.5).toDouble(), (sample.leftY - 127.5).toDouble())
+                        val rightDrift = hypot((sample.rightX - 127.5).toDouble(), (sample.rightY - 127.5).toDouble())
+                        val text = "العصا اليسرى\\nX: ${sample.leftX}   Y: ${sample.leftY}\\nابتعاد عن المنتصف النظري: ${"%.1f".format(leftDrift)} / 180 نقطة\\n\\n" +
+                            "العصا اليمنى\\nX: ${sample.rightX}   Y: ${sample.rightY}\\nابتعاد عن المنتصف النظري: ${"%.1f".format(rightDrift)} / 180 نقطة"
+                        runOnUiThread {
+                            if (monitorRunning) {
+                                leftScope.setRawPosition(sample.leftX, sample.leftY)
+                                rightScope.setRawPosition(sample.rightX, sample.rightY)
+                                liveReadout.text = text
+                            }
+                        }
                     }
                 }
             } catch (e: Exception) {
