@@ -50,15 +50,78 @@ if old not in source:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYFIX
 
-# Harden NVS operations: never report success unless the controller confirms
-# the expected locked/unlocked state through its read-only status command.
+# Harden NVS operations: verify the controller's reported memory state.
 python3 - "$WORK_DIR/js/controllers/ds5-controller.js" <<'PYNVS'
 from pathlib import Path
 import sys
+
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
-old = "  async nvsLock() {\n    // la(\"ds5_nvlock\");\n    try {\n      await this.sendFeatureReport(0x80, [3,1]);\n      await this.receiveFeatureReport(0x81);\n      return { ok: true };\n    } catch(error) {\n      return { ok: false, error };\n    }\n  }\n\n  async nvsUnlock() {\n    // la(\"ds5_nvunlock\");\n    try {\n      await this.sendFeatureReport(0x80, [3,2, 101, 50, 64, 12]);\n      const data = await this.receiveFeatureReport(0x81);\n    } catch(error) {\n      await sleep(500);\n      throw new Error(l(\"NVS Unlock failed\"), { cause: error });\n    }\n  }"
-new = "  async nvsLock() {\n    // Lock the NVS and verify the controller reports the locked state.\n    try {\n      await this.withTestChannel(async () => {\n        await this.sendFeatureReport(0x80, [3,1]);\n        await this.receiveFeatureReport(0x81);\n      });\n      const status = await this.queryNvStatus();\n      if (status.status !== \"locked\" || status.locked !== true) {\n        throw new Error(\"NVS lock could not be verified: \" + JSON.stringify(status));\n      }\n      return { ok: true, status };\n    } catch(error) {\n      return { ok: false, error };\n    }\n  }\n\n  async nvsUnlock() {\n    // Unlock only when the controller confirms the resulting NVS state.\n    try {\n      await this.withTestChannel(async () => {\n        await this.sendFeatureReport(0x80, [3,2, 101, 50, 64, 12]);\n        await this.receiveFeatureReport(0x81);\n      });\n      const status = await this.queryNvStatus();\n      if (status.status !== \"unlocked\" || status.locked !== false) {\n        throw new Error(\"NVS unlock could not be verified: \" + JSON.stringify(status));\n      }\n      return status;\n    } catch(error) {\n      // The unlock command may have reached the controller even if status read failed.\n      // Attempt to lock again before returning an error.\n      await sleep(500);\n      const recovery = await this.nvsLock();\n      const recoveryMessage = recovery.ok\n        ? \' NVS was locked again after the failed verification.\'\n        : \' WARNING: NVS lock could not be verified after failed unlock: \' +\n          (recovery.error?.message || \'unknown error\');\n      throw new Error(\n        l(\\"NVS Unlock failed; memory state was not verified\\") + recoveryMessage,\n        { cause: error }\n      );\n    }\n  }"
+old = """  async nvsLock() {
+    // la("ds5_nvlock");
+    try {
+      await this.sendFeatureReport(0x80, [3,1]);
+      await this.receiveFeatureReport(0x81);
+      return { ok: true };
+    } catch(error) {
+      return { ok: false, error };
+    }
+  }
+
+  async nvsUnlock() {
+    // la("ds5_nvunlock");
+    try {
+      await this.sendFeatureReport(0x80, [3,2, 101, 50, 64, 12]);
+      const data = await this.receiveFeatureReport(0x81);
+    } catch(error) {
+      await sleep(500);
+      throw new Error(l("NVS Unlock failed"), { cause: error });
+    }
+  }"""
+new = r"""  async nvsLock() {
+    // Lock the NVS and verify the controller reports the locked state.
+    try {
+      await this.withTestChannel(async () => {
+        await this.sendFeatureReport(0x80, [3,1]);
+        await this.receiveFeatureReport(0x81);
+      });
+      const status = await this.queryNvStatus();
+      if (status.status !== "locked" || status.locked !== true) {
+        throw new Error("NVS lock could not be verified: " + JSON.stringify(status));
+      }
+      return { ok: true, status };
+    } catch(error) {
+      return { ok: false, error };
+    }
+  }
+
+  async nvsUnlock() {
+    // Unlock only when the controller confirms the resulting NVS state.
+    try {
+      await this.withTestChannel(async () => {
+        await this.sendFeatureReport(0x80, [3,2, 101, 50, 64, 12]);
+        await this.receiveFeatureReport(0x81);
+      });
+      const status = await this.queryNvStatus();
+      if (status.status !== "unlocked" || status.locked !== false) {
+        throw new Error("NVS unlock could not be verified: " + JSON.stringify(status));
+      }
+      return status;
+    } catch(error) {
+      // The unlock command may have reached the controller even if status read failed.
+      // Attempt to lock again before returning an error.
+      await sleep(500);
+      const recovery = await this.nvsLock();
+      const recoveryMessage = recovery.ok
+        ? " NVS was locked again after the failed verification."
+        : " WARNING: NVS lock could not be verified after failed unlock: " +
+          (recovery.error?.message || "unknown error");
+      throw new Error(
+        l("NVS Unlock failed; memory state was not verified") + recoveryMessage,
+        { cause: error }
+      );
+    }
+  }"""
 if old not in source:
     raise SystemExit("Could not find exact upstream NVS lock/unlock implementation")
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
