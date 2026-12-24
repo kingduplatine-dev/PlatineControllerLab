@@ -198,7 +198,9 @@ class MainActivity : Activity() {
         activeDeviceId = device.deviceId
         protocol = DualSenseProtocol(conn, intf)
         status.text = "● متصل عبر USB"
-        detail.text = "Sony DualSense • VID 054C • PID ${device.productId.toString(16)}"
+        val manufacturer = device.manufacturerName ?: "غير معروف"
+        val productName = device.productName ?: "DualSense"
+        detail.text = "$manufacturer $productName\nUSB VID: %04X • PID: %04X\nواجهة HID: \${intf.id} • عدد الواجهات: \${device.interfaceCount} • حجم الحزمة: \${inEndpoint.maxPacketSize} بايت".format(device.vendorId, device.productId)
         centerButton.isEnabled = false; memoryButton.isEnabled = true; readCalibrationButton.isEnabled = true; driftTestButton.isEnabled = true; saveButton.isEnabled = false
         append("تم الاتصال. بدأت قراءة تقارير الأنالوج الخام.")
         startInputMonitor(conn, inEndpoint)
