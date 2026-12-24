@@ -120,7 +120,7 @@ class MainActivity : Activity() {
             text = "اترك الأنالوجين دون لمس أثناء معايرة المركز. لا تنفذها إذا كانت العصا تتحرك وحدها بشكل غير ثابت."
             textSize = 13f; setTextColor(android.graphics.Color.parseColor("#A5A9BA")); setPadding(2, 0, 2, 12)
         })
-        centerButton = actionButton("معايرة مركز الأنالوجين") { runCenterCalibration() }
+        centerButton = actionButton("معايرة المركز (موقوفة للحماية)") { }
         centerButton.isEnabled = false
         content.addView(centerButton, buttonParams())
         content.addView(section("ذاكرة اليد"))
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
         protocol = DualSenseProtocol(conn, intf)
         status.text = "● متصل عبر USB"
         detail.text = "Sony DualSense • VID 054C • PID ${device.productId.toString(16)}"
-        centerButton.isEnabled = true; memoryButton.isEnabled = true; driftTestButton.isEnabled = true; saveButton.isEnabled = false
+        centerButton.isEnabled = false; memoryButton.isEnabled = true; driftTestButton.isEnabled = true; saveButton.isEnabled = false
         append("تم الاتصال. بدأت قراءة تقارير الأنالوج الخام.")
         startInputMonitor(conn, inEndpoint)
     }
