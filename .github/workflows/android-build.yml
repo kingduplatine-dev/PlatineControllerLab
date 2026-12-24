@@ -15,9 +15,10 @@ permissions:
   actions: read
 
 jobs:
-  build-and-emulator-smoke:
+  build-apk:
+    name: Build Android APK
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -40,6 +41,28 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlatineControllerLab-android-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  emulator-smoke:
+    name: Android emulator smoke test
+    needs: build-apk
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: PlatineControllerLab-android-debug-apk
+          path: app/build/outputs/apk/debug
+
       - name: Run app on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -59,43 +82,51 @@ jobs:
             adb shell pidof com.platinelab.controller
             mkdir -p test-results
             adb exec-out screencap -p > test-results/emulator-home.png
-            APP_PID=$(adb shell pidof -s com.platinelab.controller | tr -d '\r')
+            APP_PID=$(adb shell pidof -s com.platinelab.controller | tr -d '\\r')
             adb logcat -d --pid="$APP_PID" > test-results/logcat.txt
             if grep -E "FATAL EXCEPTION|AndroidRuntime" test-results/logcat.txt; then
               echo "App crash detected in emulator logcat"
               exit 1
             fi
 
-      # Firebase is opt-in on workflow_dispatch only; normal pushes never consume quota.
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlatineControllerLab-emulator-diagnostics
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  firebase-robo:
+    name: Optional Firebase Test Lab Robo test
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_firebase_test }}
+    needs: build-apk
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: PlatineControllerLab-android-debug-apk
+          path: app/build/outputs/apk/debug
+
       - name: Authenticate to Google Cloud
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_firebase_test }}
         uses: google-github-actions/auth@v2
         with:
           project_id: platinecontrollerlab
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
 
       - name: Set up Google Cloud SDK
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_firebase_test }}
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Run Firebase Test Lab Robo test
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_firebase_test }}
         run: |
           set -euo pipefail
           gcloud config set project platinecontrollerlab
-          gcloud firebase test android run \
-            --type robo \
-            --app app/build/outputs/apk/debug/app-debug.apk \
-            --device model=Pixel2,version=30,locale=ar,orientation=portrait \
-            --timeout 2m \
+          gcloud firebase test android run \\
+            --type robo \\
+            --app app/build/outputs/apk/debug/app-debug.apk \\
+            --device model=Pixel2,version=30,locale=ar,orientation=portrait \\
+            --timeout 2m \\
             --client-details matrixLabel="Platine Controller Lab - manual Robo smoke test"
-
-      - name: Upload APK and emulator diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: PlatineControllerLab-android-smoke-results
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            test-results/
-          if-no-files-found: warn
