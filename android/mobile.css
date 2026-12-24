@@ -93,3 +93,12 @@ pre, code, table { max-width: 100%; }
   #mainTabs .nav-link { padding: .45rem .5rem; font-size: .82rem; }
   .btn { padding: .45rem .6rem; }
 }
+
+@media (max-width: 767.98px) {
+  #controller-content > .row { display: flex; flex-direction: column; }
+  #controller-content > .row > [class*="col-"] { width: 100%; max-width: 100%; flex: 0 0 100%; }
+  #controller-content > .row > [style*="min-width"] { min-width: 0 !important; }
+  #controller-svg-container { margin-left: 0 !important; margin-right: 0 !important; }
+  #stickCanvas { max-width: 100%; height: auto; }
+  #quick-center-calib-group, #range-calib-group { flex-wrap: nowrap; }
+}
