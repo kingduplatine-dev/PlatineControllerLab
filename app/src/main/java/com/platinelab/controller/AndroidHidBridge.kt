@@ -104,34 +104,54 @@ class AndroidHidBridge(
     }
 
     @JavascriptInterface
-    fun openDevice(): Boolean {
-        val device = pendingDevice ?: findSupportedDevice() ?: return false
-        if (!usbManager.hasPermission(device)) return false
+    fun openDevice(): String {
+        val device = pendingDevice ?: findSupportedDevice()
+            ?: return "USB: لم يتم العثور على الجهاز المحدد"
+        if (!usbManager.hasPermission(device)) return "USB: إذن الوصول غير متوفر"
+
         closeDevice()
-        val intf = (0 until device.interfaceCount)
+        val conn = usbManager.openDevice(device)
+            ?: return "USB: تعذر فتح اتصال الجهاز (openDevice=null)"
+
+        val candidates = (0 until device.interfaceCount)
             .map { device.getInterface(it) }
-            .firstOrNull { candidate ->
+            .filter { candidate ->
                 candidate.interfaceClass == UsbConstants.USB_CLASS_HID &&
                     (0 until candidate.endpointCount).any {
                         candidate.getEndpoint(it).direction == UsbConstants.USB_DIR_IN
                     }
-            } ?: return false
-        val input = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
-            .firstOrNull { it.direction == UsbConstants.USB_DIR_IN } ?: return false
-        val output = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
-            .firstOrNull { it.direction == UsbConstants.USB_DIR_OUT }
-        val conn = usbManager.openDevice(device) ?: return false
-        if (!conn.claimInterface(intf, true)) {
+            }
+
+        if (candidates.isEmpty()) {
             conn.close()
-            return false
+            selectedInterfaceInfo = "No HID interface with IN endpoint; interfaces=${device.interfaceCount}"
+            return "USB: لم أجد واجهة HID تحتوي على مدخل IN"
         }
-        connection = conn
-        activeInterface = intf
-        inputEndpoint = input
-        outputEndpoint = output
-        selectedInterfaceInfo = "interface=${intf.id}, class=${intf.interfaceClass}, subclass=${intf.interfaceSubclass}, protocol=${intf.interfaceProtocol}, IN=${input.address}/max=${input.maxPacketSize}, OUT=${output?.address ?: "none"}"
-        startPolling()
-        return true
+
+        val failures = mutableListOf<String>()
+        for (intf in candidates) {
+            val input = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
+                .firstOrNull { it.direction == UsbConstants.USB_DIR_IN }
+            if (input == null) continue
+
+            if (conn.claimInterface(intf, true)) {
+                val output = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
+                    .firstOrNull { it.direction == UsbConstants.USB_DIR_OUT }
+                connection = conn
+                activeInterface = intf
+                inputEndpoint = input
+                outputEndpoint = output
+                selectedInterfaceInfo = "interface=${intf.id}, class=${intf.interfaceClass}, subclass=${intf.interfaceSubclass}, protocol=${intf.interfaceProtocol}, IN=${input.address}/max=${input.maxPacketSize}, OUT=${output?.address ?: "none"}"
+                startPolling()
+                return "OK"
+            } else {
+                failures.add("id=${intf.id},class=${intf.interfaceClass},subclass=${intf.interfaceSubclass},protocol=${intf.interfaceProtocol},endpoints=${intf.endpointCount}")
+            }
+        }
+
+        conn.close()
+        selectedInterfaceInfo = "claimInterface failed: " + failures.joinToString("; ")
+        return "USB: فشل claimInterface لكل واجهات HID المرشحة: " + failures.joinToString(" | ")
     }
 
     @JavascriptInterface
