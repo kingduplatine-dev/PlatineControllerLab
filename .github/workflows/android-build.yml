@@ -101,45 +101,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           emulator-boot-timeout: 600
-          script: |
-            set -eux
-            mkdir -p test-results
-            capture_diagnostics() {
-              adb devices -l > test-results/adb-devices.txt 2>&1 || true
-              adb logcat -d -b all > test-results/logcat-all.txt 2>&1 || true
-              adb shell getprop > test-results/getprop.txt 2>&1 || true
-              adb shell service list > test-results/services.txt 2>&1 || true
-              adb shell dumpsys package > test-results/package-service.txt 2>&1 || true
-            }
-            trap capture_diagnostics EXIT
-            adb wait-for-device
-            adb get-state
-            # Emulator may report boot complete before Android's package manager is ready.
-            ready=0
-            for attempt in $(seq 1 90); do
-              if adb shell cmd package list packages >/dev/null 2>&1; then
-                ready=1
-                break
-              fi
-              sleep 2
-            done
-            if [ "$ready" -ne 1 ]; then
-              echo "Android package manager did not become ready"
-              exit 1
-            fi
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop com.platinelab.controller
-            adb shell am start -W -n com.platinelab.controller/.MainActivity
-            sleep 12
-            adb shell pidof com.platinelab.controller
-            mkdir -p test-results
-            adb exec-out screencap -p > test-results/emulator-home.png
-            APP_PID=$(adb shell pidof -s com.platinelab.controller | xargs)
-            adb logcat -d --pid="$APP_PID" > test-results/logcat.txt
-            if grep -E "FATAL EXCEPTION|AndroidRuntime" test-results/logcat.txt; then
-              echo "App crash detected in emulator logcat"
-              exit 1
-            fi
+          script: "set -eux; mkdir -p test-results; trap 'adb devices -l > test-results/adb-devices.txt 2>&1 || true; adb logcat -d -b all > test-results/logcat-all.txt 2>&1 || true; adb shell getprop > test-results/getprop.txt 2>&1 || true; adb shell service list > test-results/services.txt 2>&1 || true; adb shell dumpsys package > test-results/package-service.txt 2>&1 || true' EXIT; adb wait-for-device; adb get-state; ready=0; for attempt in $(seq 1 90); do if adb shell cmd package list packages >/dev/null 2>&1; then ready=1; break; fi; sleep 2; done; test \"$ready\" -eq 1; adb install -r app/build/outputs/apk/debug/app-debug.apk; adb shell am force-stop com.platinelab.controller; adb shell am start -W -n com.platinelab.controller/.MainActivity; sleep 12; adb shell pidof com.platinelab.controller; adb exec-out screencap -p > test-results/emulator-home.png; APP_PID=$(adb shell pidof -s com.platinelab.controller | xargs); adb logcat -d --pid=\"$APP_PID\" > test-results/logcat.txt; ! grep -E 'FATAL EXCEPTION|AndroidRuntime' test-results/logcat.txt"
 
       - name: Upload emulator diagnostics
         if: always()
