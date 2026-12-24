@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         content.addView(section("المعايرة"))
         content.addView(TextView(this).apply {
             text = "اترك الأنالوجين دون لمس أثناء معايرة المركز. لا تنفذها إذا كانت العصا تتحرك وحدها بشكل غير ثابت."
-            textSize = 13f; setTextColor(0xffa5a9ba.toInt()); setPadding(2, 0, 2, 12)
+            textSize = 13f; setTextColor(android.graphics.Color.parseColor("#A5A9BA")); setPadding(2, 0, 2, 12)
         })
         centerButton = actionButton("معايرة مركز الأنالوجين") { runCenterCalibration() }
         centerButton.isEnabled = false
