@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         memoryButton = actionButton("فحص حالة الذاكرة") { queryMemory() }
         memoryButton.isEnabled = false
         content.addView(memoryButton, buttonParams())
-        saveButton = actionButton("حفظ المعايرة بشكل دائم") { confirmSave() }
+        saveButton = actionButton("الحفظ الدائم قيد التحقق") { }
         saveButton.isEnabled = false
         content.addView(saveButton, buttonParams())
         content.addView(TextView(this).apply {
@@ -149,7 +149,7 @@ class MainActivity : Activity() {
                 if (result.isSuccess) {
                     val value = result.getOrThrow()
                     detail.text = "حالة ذاكرة المعايرة: $value"
-                    saveButton.isEnabled = value.startsWith("مقفولة")
+                    saveButton.isEnabled = false
                     append("فحص الذاكرة: $value")
                 } else { saveButton.isEnabled = false; append("فشل فحص الذاكرة: ${result.exceptionOrNull()?.message}") }
             }
