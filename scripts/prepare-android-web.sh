@@ -78,7 +78,7 @@ old = """  async nvsLock() {
       throw new Error(l("NVS Unlock failed"), { cause: error });
     }
   }"""
-new = r"""  async nvsLock() {
+new = '''  async nvsLock() {
     // Lock the NVS and verify the controller reports the locked state.
     try {
       await this.withTestChannel(async () => {
@@ -121,12 +121,11 @@ new = r"""  async nvsLock() {
         { cause: error }
       );
     }
-  }"""
+  }'''
 if old not in source:
     raise SystemExit("Could not find exact upstream NVS lock/unlock implementation")
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYNVS
-
 python3 - "$WORK_DIR/js/modals/finetune-modal.js" <<'PYBACKUP'
 from pathlib import Path
 import sys
