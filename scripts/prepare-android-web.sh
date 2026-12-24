@@ -202,7 +202,27 @@ import sys
 path = Path(sys.argv[1])
 html = path.read_text(encoding="utf-8")
 needle = '<script type="module" src="js/core.js"></script>'
-replacement = '<script src="android-hid-bridge.js"></script>\n' + needle
+replacement = '''<script src="android-hid-bridge.js"></script>
+<script>
+/* Android System WebView before API 32 may lack crypto.randomUUID(). */
+if (window.crypto && !window.crypto.randomUUID) {
+  window.crypto.randomUUID = function () {
+    if (window.crypto.getRandomValues) {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+      return hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" + hex.slice(16,20) + "-" + hex.slice(20);
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 3 | 8)).toString(16);
+    });
+  };
+}
+</script>
+''' + needle
 if needle not in html:
     raise SystemExit("Could not locate upstream core.js script tag")
 html = html.replace(needle, replacement, 1)
