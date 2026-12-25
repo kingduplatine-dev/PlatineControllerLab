@@ -6,6 +6,8 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
+import fs from "node:fs";
+import vm from "node:vm";
 
 const u32be = value => [
   (value >>> 24) & 0xff, (value >>> 16) & 0xff,
@@ -215,3 +217,72 @@ test("failed/incomplete save does not falsely report persisted changes", () => {
 });
 
 console.log("Virtual DualSense test suite loaded: deterministic HID protocol and NVS model.");
+
+
+test("calibrated stick centers survive the original NVS unlock/lock save cycle", () => {
+  const d = new VirtualDualSense({ driftX: 21, driftY: -14, rightDriftY: 8 });
+  exchange(d, 0x82, [1, 1, 1], 0x83);
+  exchange(d, 0x82, [3, 1, 1], 0x83);
+  exchange(d, 0x82, [2, 1, 1], 0x83);
+  exchange(d, 0x80, [3, 2, 101, 50, 64, 12], 0x81);
+  exchange(d, 0x80, [3, 1], 0x81);
+  assert.deepEqual(d.persisted.sticks.left.centerX, 128);
+  assert.deepEqual(d.persisted.sticks.left.centerY, 128);
+  d.disconnect();
+  d.reconnect();
+  assert.deepEqual(d.sticks.left.centerX, 128);
+  assert.deepEqual(d.sticks.left.centerY, 128);
+  assert.equal(d.pendingChanges, false);
+});
+
+test("real Android WebHID compatibility shim talks to the virtual DualSense", async () => {
+  const virtual = new VirtualDualSense({ driftX: 15 });
+  const reportIds = [0x09, 0x20, 0x22, 0x80, 0x81, 0x82, 0x83];
+  const bridge = {
+    requestDevice() {
+      context.window.__resolveAndroidHidDevice(JSON.stringify({
+        vendorId: 0x054c, productId: 0x0ce6, productName: "Virtual DualSense"
+      }));
+    },
+    openDevice() { return "OK"; },
+    closeDevice() { return true; },
+    getFeatureReports() {
+      return JSON.stringify(reportIds.map(reportId => ({ reportId, reportCount: 63 })));
+    },
+    sendFeatureReport(reportId, encoded) {
+      const raw = atob(encoded);
+      virtual.sendFeatureReport(reportId, Uint8Array.from(raw, c => c.charCodeAt(0)));
+      return true;
+    },
+    receiveFeatureReport(reportId) {
+      const bytes = virtual.receiveFeatureReport(reportId);
+      return btoa(String.fromCharCode(...bytes));
+    },
+    sendOutputReport() { return true; }
+  };
+  const context = {
+    window: { AndroidHidBridge: bridge },
+    navigator: {},
+    Uint8Array, DataView, Map, Promise, Error, Number, JSON,
+    btoa, atob, console
+  };
+  vm.runInNewContext(fs.readFileSync("android/android-hid-bridge.js", "utf8"), context);
+  const devices = await context.navigator.hid.requestDevice();
+  assert.equal(devices.length, 1);
+  const device = devices[0];
+  assert.equal(device.vendorId, 0x054c);
+  assert.equal(device.productId, 0x0ce6);
+  await device.open();
+  assert.equal(device.opened, true);
+  await device.sendFeatureReport(0x80, new Uint8Array([12, 2]));
+  const response = await device.receiveFeatureReport(0x81);
+  assert.equal(response.getUint8(0), 0x81);
+  assert.equal(response.getUint8(1), 12);
+  assert.equal(response.getUint8(2), 2);
+  assert.equal(response.getUint8(3), 2);
+  let disconnected = false;
+  context.navigator.hid.addEventListener("disconnect", () => { disconnected = true; });
+  context.window.__androidHidDisconnected();
+  assert.equal(device.opened, false);
+  assert.equal(disconnected, true);
+});
