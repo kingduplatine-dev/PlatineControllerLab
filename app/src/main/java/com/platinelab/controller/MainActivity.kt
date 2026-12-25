@@ -206,6 +206,14 @@ class MainActivity : Activity() {
                       if (data.motionQuality) {
                         result.textContent += '\\nتحليل تغير القراءات: ' + data.motionQuality.status +
                           '\\n' + data.motionQuality.explanation;
+                        if (data.motionQuality.sampleTiming) {
+                          const timing = data.motionQuality.sampleTiming;
+                          result.textContent += '\\nانتظام وصول تقارير USB (ليس زمن استجابة اليد): وسيط الفاصل ' +
+                            Number(timing.medianIntervalMs).toFixed(2) + ' ms | المئين 95: ' +
+                            Number(timing.p95IntervalMs).toFixed(2) + ' ms | عدد الفواصل: ' + timing.intervalCount;
+                        } else {
+                          result.textContent += '\\nتوقيت العينات: غير متوفر في هذه الجلسة.';
+                        }
                         for (const axis of ['LX','LY','RX','RY']) {
                           const q = data.motionQuality.axes[axis];
                           if (q) result.textContent += '\\n' + axis + ' — وسيط التغير: ' +
