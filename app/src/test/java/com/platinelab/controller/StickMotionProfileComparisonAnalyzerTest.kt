@@ -50,4 +50,73 @@ class StickMotionProfileComparisonAnalyzerTest {
         assertNull(StickMotionProfileComparisonAnalyzer.compare(null, profile()))
         assertNull(StickMotionProfileComparisonAnalyzer.compare(profile(sampleCount = 59), profile()))
     }
+
+    private fun validRange(status: StickSweepStatus = StickSweepStatus.BALANCED_SWEEP) =
+        StickSweepRangeAdvice(
+            status = status,
+            sampleCount = 600,
+            leftX = StickSweepAxisRange(20, 235, 107.5, 107.5, 0.0, false, false),
+            leftY = StickSweepAxisRange(20, 235, 107.5, 107.5, 0.0, false, false),
+            rightX = StickSweepAxisRange(20, 235, 107.5, 107.5, 0.0, false, false),
+            rightY = StickSweepAxisRange(20, 235, 107.5, 107.5, 0.0, false, false),
+            leftStatus = status,
+            rightStatus = status,
+            explanation = "test"
+        )
+
+    private fun validAngular(status: StickAngularCoverageStatus = StickAngularCoverageStatus.FULL_ANGULAR_COVERAGE) =
+        StickAngularCoverage(
+            status = status,
+            sampleCount = 600,
+            movingSampleCount = 600,
+            coveredSectorCount = if (status == StickAngularCoverageStatus.ANGULAR_GAPS) 12 else 16,
+            sectorCount = 16,
+            coverageRatio = if (status == StickAngularCoverageStatus.ANGULAR_GAPS) 0.75 else 1.0,
+            sectorSamples = List(16) { 10 },
+            missingSectorIndices = if (status == StickAngularCoverageStatus.ANGULAR_GAPS) listOf(1, 3, 5, 7) else emptyList()
+        )
+
+    private fun validMotion() = StickMotionQualityAdvice(
+        status = StickTransitionStatus.REGULAR_TRANSITIONS,
+        sampleCount = 600,
+        leftX = AxisTransitionQuality(1.0, 3.0, 0.5, 0, 0.0, 599),
+        leftY = AxisTransitionQuality(1.0, 3.0, 0.5, 0, 0.0, 599),
+        rightX = AxisTransitionQuality(1.0, 3.0, 0.5, 0, 0.0, 599),
+        rightY = AxisTransitionQuality(1.0, 3.0, 0.5, 0, 0.0, 599),
+        sampleTiming = StickSampleTimingQuality(599, 4.0, 5.0, 0.2),
+        explanation = "test"
+    )
+
+    @Test
+    fun createsSnapshotOnlyFromCompleteQualityGatedCapture() {
+        val snapshot = StickMotionProfileComparisonAnalyzer.createSnapshot(
+            validRange(),
+            DualStickAngularCoverageAdvice(validAngular(), validAngular()),
+            validMotion()
+        )
+        assertNotNull(snapshot)
+        assertEquals(600, snapshot.sampleCount)
+        assertEquals(100.0, snapshot.leftCoveragePercent)
+    }
+
+    @Test
+    fun rejectsIncompleteDirectionalOrAngularCapture() {
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.createSnapshot(
+                validRange(StickSweepStatus.INCOMPLETE_SWEEP),
+                DualStickAngularCoverageAdvice(validAngular(), validAngular()),
+                validMotion()
+            )
+        )
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.createSnapshot(
+                validRange(),
+                DualStickAngularCoverageAdvice(
+                    validAngular(StickAngularCoverageStatus.INCOMPLETE_ANGULAR_COVERAGE),
+                    validAngular()
+                ),
+                validMotion()
+            )
+        )
+    }
 }
