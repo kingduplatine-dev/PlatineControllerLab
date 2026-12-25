@@ -281,7 +281,7 @@ class AndroidHidBridge(
         val hex = report.take(16).joinToString(" ") { "%02X".format(it) }
         lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size}, usbData=${report.size}, returned=$count, bytes=[$hex]; $selectedInterfaceInfo"
         traceFeature("SET_REPORT id=0x${reportId.toString(16)} payload=${payload.size} usbData=${report.size} bytes=[$hex] returned=$count")
-        return count == report.size
+        return HidFeatureTransfer.isSetReportSuccess(count, reportLength)
     }
 
     @JavascriptInterface
