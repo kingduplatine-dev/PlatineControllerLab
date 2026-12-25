@@ -1,0 +1,217 @@
+/**
+ * Virtual DualSense protocol model for safe, deterministic calibration tests.
+ *
+ * This is a test fixture, not a USB device and never sends commands to hardware.
+ * It models the DS5 feature-report command/response pairs used by the upstream GUI.
+ */
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const u32be = value => [
+  (value >>> 24) & 0xff, (value >>> 16) & 0xff,
+  (value >>> 8) & 0xff, value & 0xff
+];
+
+export class VirtualDualSense {
+  constructor({ driftX = 0, driftY = 0, rightDriftX = 0, rightDriftY = 0 } = {}) {
+    this.identity = { vendorId: 0x054c, productId: 0x0ce6, productName: "Virtual DualSense BDM-050" };
+    this.connected = true;
+    this.nvsLocked = true;
+    this.pendingChanges = false;
+    this.sticksCalibration = "idle";
+    this.rangeCalibration = "idle";
+    this.sticks = {
+      left: { centerX: 128 + driftX, centerY: 128 + driftY, minX: 0, maxX: 255, minY: 0, maxY: 255 },
+      right: { centerX: 128 + rightDriftX, centerY: 128 + rightDriftY, minX: 0, maxX: 255, minY: 0, maxY: 255 }
+    };
+    this.finetune = Array.from({ length: 12 }, (_, i) => 1000 + i);
+    this.persisted = this.snapshot();
+    this.lastResponse = new Map();
+    this.commandLog = [];
+  }
+
+  snapshot() {
+    return structuredClone({ sticks: this.sticks, finetune: this.finetune });
+  }
+
+  assertConnected() {
+    if (!this.connected) throw new Error("Virtual DualSense is disconnected");
+  }
+
+  disconnect() { this.connected = false; }
+  reconnect() {
+    this.connected = true;
+    this.sticks = structuredClone(this.persisted.sticks);
+    this.finetune = [...this.persisted.finetune];
+    this.pendingChanges = false;
+    this.nvsLocked = true;
+    this.sticksCalibration = "idle";
+    this.rangeCalibration = "idle";
+  }
+
+  sendFeatureReport(reportId, payload) {
+    this.assertConnected();
+    const p = Array.from(payload, Number);
+    this.commandLog.push({ reportId, payload: p });
+    if (reportId === 0x80) return this.handleTestChannel(p);
+    if (reportId === 0x82) return this.handleCalibration(p);
+    throw new Error("Unsupported virtual SET_REPORT 0x" + reportId.toString(16));
+  }
+
+  receiveFeatureReport(reportId) {
+    this.assertConnected();
+    const response = this.lastResponse.get(reportId);
+    if (!response) throw new Error("No queued virtual GET_REPORT 0x" + reportId.toString(16));
+    this.lastResponse.delete(reportId);
+    return Uint8Array.from(response);
+  }
+
+  queue(reportId, bytes) { this.lastResponse.set(reportId, bytes); }
+
+  handleTestChannel(p) {
+    const [command, subcommand] = p;
+    if (command === 12 && subcommand === 2) {
+      const response = [0x81, 12, 2, 2];
+      for (const value of this.finetune) response.push(value & 0xff, (value >>> 8) & 0xff);
+      this.queue(0x81, response);
+      return true;
+    }
+    if (command === 12 && subcommand === 1) {
+      if (this.nvsLocked) throw new Error("NVS is locked");
+      if (p.length !== 14) throw new Error("Fine-tune write must contain 12 values");
+      this.finetune = Array.from({ length: 12 }, (_, i) => p[2 + i * 2] | (p[3 + i * 2] << 8));
+      this.pendingChanges = true;
+      this.queue(0x81, [0x81, 12, 1, 0]);
+      return true;
+    }
+    if (command === 3 && subcommand === 3) {
+      const status = this.nvsLocked ? 0x03030201 : 0x03030200;
+      this.queue(0x81, [0x81, ...u32be(status)]);
+      return true;
+    }
+    if (command === 3 && subcommand === 2) {
+      if (p.join(",") !== "3,2,101,50,64,12") throw new Error("Unexpected NVS unlock key sequence");
+      this.nvsLocked = false;
+      this.queue(0x81, [0x81, ...u32be(0x03030200)]);
+      return true;
+    }
+    if (command === 3 && subcommand === 1) {
+      const wasUnlocked = !this.nvsLocked;
+      this.nvsLocked = true;
+      if (wasUnlocked && this.pendingChanges) {
+        this.persisted = this.snapshot();
+        this.pendingChanges = false;
+      }
+      this.queue(0x81, [0x81, ...u32be(0x03030201)]);
+      return true;
+    }
+    throw new Error("Unsupported virtual 0x80 command: " + p.join(","));
+  }
+
+  handleCalibration(p) {
+    const [action, version, mode] = p;
+    if (version !== 1 || ![1, 2].includes(mode)) throw new Error("Invalid calibration command header");
+    if (mode === 1) {
+      if (action === 1) this.sticksCalibration = "sampling";
+      else if (action === 3 && this.sticksCalibration === "sampling") {
+        this.sticks.left.centerX = 128;
+        this.sticks.left.centerY = 128;
+        this.sticks.right.centerX = 128;
+        this.sticks.right.centerY = 128;
+        this.pendingChanges = true;
+      } else if (action === 2 && this.sticksCalibration === "sampling") {
+        this.sticksCalibration = "complete";
+        this.pendingChanges = true;
+      } else throw new Error("Invalid stick calibration transition");
+      const code = action === 2 ? 0x83010102 : 0x83010101;
+      this.queue(0x83, u32be(code));
+      return true;
+    }
+    if (mode === 2) {
+      if (action === 1) this.rangeCalibration = "sampling";
+      else if (action === 2 && this.rangeCalibration === "sampling") {
+        this.rangeCalibration = "complete";
+        this.sticks.left.minX = 0; this.sticks.left.maxX = 255;
+        this.sticks.left.minY = 0; this.sticks.left.maxY = 255;
+        this.sticks.right.minX = 0; this.sticks.right.maxX = 255;
+        this.sticks.right.minY = 0; this.sticks.right.maxY = 255;
+        this.pendingChanges = true;
+      } else throw new Error("Invalid range calibration transition");
+      const code = action === 2 ? 0x83010202 : 0x83010201;
+      this.queue(0x83, u32be(code));
+      return true;
+    }
+  }
+}
+
+const exchange = (device, reportId, payload, responseId) => {
+  device.sendFeatureReport(reportId, payload);
+  return device.receiveFeatureReport(responseId);
+};
+
+test("DualSense identity and original 0x80/0x81 handshake", () => {
+  const d = new VirtualDualSense();
+  assert.equal(d.identity.vendorId, 0x054c);
+  assert.equal(d.identity.productId, 0x0ce6);
+  const response = exchange(d, 0x80, [12, 2], 0x81);
+  assert.deepEqual([...response.slice(0, 4)], [0x81, 12, 2, 2]);
+  assert.equal(response.length, 28);
+});
+
+test("simulated stick center drift is detected and centered by calibration", () => {
+  const d = new VirtualDualSense({ driftX: 17, driftY: -11, rightDriftX: -9 });
+  assert.equal(d.sticks.left.centerX, 145);
+  exchange(d, 0x82, [1, 1, 1], 0x83);
+  exchange(d, 0x82, [3, 1, 1], 0x83);
+  exchange(d, 0x82, [2, 1, 1], 0x83);
+  assert.equal(d.sticksCalibration, "complete");
+  assert.equal(d.sticks.left.centerX, 128);
+  assert.equal(d.sticks.left.centerY, 128);
+  assert.equal(d.sticks.right.centerX, 128);
+  assert.equal(d.pendingChanges, true);
+});
+
+test("range calibration follows the real 0x82/0x83 begin/end command sequence", () => {
+  const d = new VirtualDualSense();
+  exchange(d, 0x82, [1, 1, 2], 0x83);
+  exchange(d, 0x82, [2, 1, 2], 0x83);
+  assert.equal(d.rangeCalibration, "complete");
+  assert.deepEqual([d.sticks.left.minX, d.sticks.left.maxX], [0, 255]);
+});
+
+test("NVS status, unlock, write, lock and persistence across reconnect", () => {
+  const d = new VirtualDualSense({ driftX: 12 });
+  const locked = exchange(d, 0x80, [3, 3], 0x81);
+  assert.equal([...locked.slice(1)].join(","), u32be(0x03030201).join(","));
+  exchange(d, 0x80, [3, 2, 101, 50, 64, 12], 0x81);
+  assert.equal(d.nvsLocked, false);
+  const values = Array.from({ length: 12 }, (_, i) => 2000 + i);
+  const payload = [12, 1, ...values.flatMap(v => [v & 0xff, (v >>> 8) & 0xff])];
+  exchange(d, 0x80, payload, 0x81);
+  exchange(d, 0x80, [3, 1], 0x81);
+  assert.equal(d.nvsLocked, true);
+  assert.deepEqual(d.persisted.finetune, values);
+  d.disconnect();
+  d.reconnect();
+  assert.deepEqual(d.finetune, values);
+  assert.equal(d.nvsLocked, true);
+});
+
+test("rejects out-of-order calibration and disconnected operations", () => {
+  const d = new VirtualDualSense();
+  assert.throws(() => d.sendFeatureReport(0x82, [3, 1, 1]), /transition/);
+  d.disconnect();
+  assert.throws(() => d.sendFeatureReport(0x80, [12, 2]), /disconnected/);
+});
+
+test("failed/incomplete save does not falsely report persisted changes", () => {
+  const d = new VirtualDualSense();
+  d.nvsLocked = false;
+  d.finetune = d.finetune.map(v => v + 500);
+  d.pendingChanges = true;
+  // Simulate unplugging before the lock/commit phase.
+  d.disconnect();
+  assert.deepEqual(d.persisted.finetune, Array.from({ length: 12 }, (_, i) => 1000 + i));
+});
+
+console.log("Virtual DualSense test suite loaded: deterministic HID protocol and NVS model.");
