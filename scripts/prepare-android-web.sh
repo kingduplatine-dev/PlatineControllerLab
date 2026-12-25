@@ -50,6 +50,71 @@ if old not in source:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYFIX
 
+# Do not report binary-search success when the iteration limit is reached.
+# Restore the original directional value when the target was not reached.
+python3 - "$WORK_DIR/js/modals/finetune-modal.js" <<'PYSEARCH'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old_start = """      lastAdjustedValue: currentValue,
+      inputSuffix: inputSuffix,"""
+new_start = """      lastAdjustedValue: currentValue,
+      originalValue: currentValue,
+      inputSuffix: inputSuffix,"""
+if source.count(old_start) != 1:
+    raise SystemExit("Could not locate unique binary-search state")
+source = source.replace(old_start, new_start, 1)
+old_method = """  _isBinarySearchConverged(absAxis) {
+    const convergenceThreshold = 0.005;
+    const diff = Math.abs(absAxis - this.binarySearch.targetAxisMin);
+    const hasConverged = diff < convergenceThreshold;
+    const maxIterationsReached = this.binarySearch.searchIterations >= this.binarySearch.maxIterations;
+    return hasConverged || maxIterationsReached;
+  }"""
+new_method = """  _isBinarySearchConverged(absAxis) {
+    const convergenceThreshold = 0.005;
+    const diff = Math.abs(absAxis - this.binarySearch.targetAxisMin);
+    return diff < convergenceThreshold;
+  }"""
+if source.count(old_method) != 1:
+    raise SystemExit("Could not locate unique binary-search convergence method")
+source = source.replace(old_method, new_method, 1)
+old_check = """    if (this._isBinarySearchConverged(absAxis)) {
+      this.binarySearch.active = false;
+      this.stopContinuousDpadAdjustment();
+      return;
+    }
+
+    this._updateBinarySearchBounds(midValue, absAxis);"""
+new_check = """    if (this._isBinarySearchConverged(absAxis)) {
+      this.binarySearch.active = false;
+      this.stopContinuousDpadAdjustment();
+      return;
+    }
+
+    if (this.binarySearch.searchIterations >= this.binarySearch.maxIterations) {
+      const failed = this.binarySearch;
+      failed.active = false;
+      this.stopContinuousDpadAdjustment();
+      const originalElement = $(`#finetune${failed.inputSuffix}`);
+      originalElement.val(failed.originalValue);
+      await this._onFinetuneChange();
+      console.warn(
+        "Circularity binary search did not converge; original value restored.",
+        { suffix: failed.inputSuffix, target: failed.targetAxisMin,
+          measured: absAxis, iterations: failed.searchIterations }
+      );
+      return;
+    }
+
+    this._updateBinarySearchBounds(midValue, absAxis);"""
+if source.count(old_check) != 1:
+    raise SystemExit("Could not locate unique binary-search step completion block")
+source = source.replace(old_check, new_check, 1)
+path.write_text(source, encoding="utf-8")
+PYSEARCH
+
 # Keep the center-calibration dialog visible when a protocol step fails.
 # Never auto-retry a command whose acknowledgement was unexpected.
 python3 - "$WORK_DIR/js/modals/calib-center-modal.js" <<'PYMODAL'
