@@ -45,6 +45,22 @@ class StickMotionProfileComparisonAnalyzerTest {
     }
 
     @Test
+    fun rejectsNonFiniteOrOutOfRangeMetrics() {
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.compare(
+                profile(median = Double.NaN),
+                profile()
+            )
+        )
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.compare(
+                profile(leftCoverage = 101.0),
+                profile()
+            )
+        )
+    }
+
+    @Test
     fun rejectsMissingOrTooSmallProfiles() {
         assertNull(StickMotionProfileComparisonAnalyzer.compare(null, profile()))
         assertNull(StickMotionProfileComparisonAnalyzer.compare(profile(sampleCount = 59), profile()))
