@@ -181,9 +181,27 @@ class MainActivity : Activity() {
                   const timer = setInterval(function () {
                     try {
                       const data = JSON.parse(window.AndroidHidBridge.getStickMotionDiagnostic());
-                      result.textContent = 'العينات: ' + data.sampleCount + '\\nتغطية اتجاهات العصا اليسرى: ' + data.leftStickDirectionSectors + '/8' +
+                      result.textContent = 'العينات: ' + data.sampleCount +
+                        '\\nتغطية الاتجاهات التقليدية للعصا اليسرى: ' + data.leftStickDirectionSectors + '/8' +
                         '\\nالعينات أثناء الحركة: ' + data.leftStickActiveSamples + '\\nأقصى نصف قطر: ' + Number(data.leftStickMaxRadius).toFixed(1) +
                         '\\n' + data.explanation;
+                      if (data.angularCoverage) {
+                        for (const side of ['left', 'right']) {
+                          const coverage = data.angularCoverage[side];
+                          if (coverage) result.textContent += '\\n' + (side === 'left' ? 'العصا اليسرى' : 'العصا اليمنى') +
+                            ' — التغطية الزاوية: ' + coverage.coveredSectors + '/' + coverage.sectorCount +
+                            ' (' + Number(coverage.coveragePercent).toFixed(1) + '%)، الحالة: ' + coverage.status +
+                            (coverage.missingSectors.length ? '\\nقطاعات غير مغطاة: ' + coverage.missingSectors.join(', ') : '');
+                        }
+                      } else {
+                        result.textContent += '\\nالتغطية الزاوية: بيانات غير كافية بعد.';
+                      }
+                      if (data.rangeAssessment) {
+                        result.textContent += '\\nتقييم المدى: ' + data.rangeAssessment.leftStatus +
+                          '\\n' + data.rangeAssessment.explanation;
+                      } else {
+                        result.textContent += '\\nتقييم المدى: بيانات غير كافية بعد.';
+                      }
                       if (data.axes) {
                         for (const axis of ['LX','LY','RX','RY']) {
                           const a = data.axes[axis];
