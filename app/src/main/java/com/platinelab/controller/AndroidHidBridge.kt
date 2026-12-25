@@ -45,6 +45,7 @@ class AndroidHidBridge(
     private var stickReturnBaseline: List<DualSenseStickSample> = emptyList()
     @Volatile private var stickReturnPhase = 0
     @Volatile private var lastCompletedCenterAdvice: StickCalibrationAdvice? = null
+    @Volatile private var lastCompletedMotionProfile: StickMotionProfileSnapshot? = null
 
     private fun traceFeature(entry: String) {
         featureTrace.add(entry)
@@ -282,6 +283,7 @@ class AndroidHidBridge(
             stickReturnBaseline = emptyList()
             stickReturnPhase = 0
             lastCompletedCenterAdvice = null
+            lastCompletedMotionProfile = null
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = true
             stickDiagnosticActive = true
@@ -438,6 +440,8 @@ class AndroidHidBridge(
         val rangeAdvice = StickSweepRangeAnalyzer.analyze(snapshot)
         val angularAdvice = StickAngularCoverageAnalyzer.analyze(snapshot)
         val motionQuality = StickMotionQualityAnalyzer.analyze(snapshot)
+        val motionProfile = StickMotionProfileComparisonAnalyzer.createSnapshot(rangeAdvice, angularAdvice, motionQuality)
+        if (elapsed >= 8_000L && motionProfile != null) lastCompletedMotionProfile = motionProfile
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
             put("elapsedMs", elapsed)
@@ -623,6 +627,110 @@ class AndroidHidBridge(
                 }
             })
         }.toString()
+    }
+
+
+    /** Save a completed, quality-gated motion profile baseline for this controller. */
+    @JavascriptInterface
+    fun saveStickMotionProfileBaseline(): String {
+        val profile = lastCompletedMotionProfile
+            ?: return JSONObject().put("success", false)
+                .put("message", "أكمل اختبار الحركة بجودة وتغطية كافيتين قبل حفظ خط الأساس.").toString()
+        val key = controllerBaselineKey()
+            ?: return JSONObject().put("success", false)
+                .put("message", "تعذر تحديد هوية اليد بأمان؛ لم يُحفظ خط الأساس.").toString()
+        val payload = motionProfileToJson(profile).apply {
+            put("schemaVersion", 1)
+            put("savedAtEpochMs", System.currentTimeMillis())
+        }.toString()
+        activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+            .edit().putString("motion_profile_v1_$key", payload).apply()
+        return JSONObject().put("success", true)
+            .put("message", "تم حفظ خط أساس المدى والتغطية وتوقيت تقارير USB لهذه اليد.").toString()
+    }
+
+    /** Compare the last completed sweep with the same controller's saved motion profile. */
+    @JavascriptInterface
+    fun compareStickMotionProfileToBaseline(): String {
+        val current = lastCompletedMotionProfile
+            ?: return JSONObject().put("success", false)
+                .put("message", "أكمل اختبار الحركة بعد المعايرة بجودة كافية أولاً.").toString()
+        val key = controllerBaselineKey()
+            ?: return JSONObject().put("success", false)
+                .put("message", "تعذر تحديد هوية اليد بأمان؛ لا يمكن استرجاع خط الأساس.").toString()
+        val saved = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+            .getString("motion_profile_v1_$key", null)
+            ?: return JSONObject().put("success", false)
+                .put("message", "لا يوجد خط أساس للحركة لهذه اليد. احفظ اختباراً قبل المعايرة أولاً.").toString()
+        val before = runCatching { motionProfileFromJson(JSONObject(saved)) }.getOrNull()
+            ?: return JSONObject().put("success", false)
+                .put("message", "تعذر قراءة خط أساس الحركة المحفوظ. أعد تسجيله.").toString()
+        val comparison = StickMotionProfileComparisonAnalyzer.compare(before, current)
+            ?: return JSONObject().put("success", false)
+                .put("message", "التسجيلان غير قابلين للمقارنة؛ أعد اختبار الحركة بنفس الشروط.").toString()
+        return JSONObject().apply {
+            put("success", true)
+            put("beforeSamples", before.sampleCount)
+            put("afterSamples", current.sampleCount)
+            put("leftCoveragePercentDelta", comparison.leftCoveragePercentDelta)
+            put("rightCoveragePercentDelta", comparison.rightCoveragePercentDelta)
+            put("medianReportIntervalMsDelta", comparison.medianReportIntervalMsDelta)
+            put("p95ReportIntervalMsDelta", comparison.p95ReportIntervalMsDelta)
+            put("reportIntervalMadMsDelta", comparison.reportIntervalMadMsDelta)
+            put("axes", JSONObject().apply {
+                comparison.axes.forEach { (name, delta) ->
+                    put(name, JSONObject().apply {
+                        put("negativeReachDelta", delta.negativeReachDelta)
+                        put("positiveReachDelta", delta.positiveReachDelta)
+                        put("imbalancePercentDelta", delta.imbalancePercentDelta)
+                        put("spanDelta", delta.spanDelta)
+                    })
+                }
+            })
+            put("explanation", "الفروق موجبة أو سالبة بحسب كل مقياس على حدة؛ لا يوجد تقييم إجمالي. فواصل USB تقيس انتظام وصول التقارير إلى Android، ولا تقيس زمن استجابة اليد أو اللعبة.")
+        }.toString()
+    }
+
+    private fun motionProfileToJson(profile: StickMotionProfileSnapshot) = JSONObject().apply {
+        put("sampleCount", profile.sampleCount)
+        put("leftCoveragePercent", profile.leftCoveragePercent)
+        put("rightCoveragePercent", profile.rightCoveragePercent)
+        put("medianReportIntervalMs", profile.medianReportIntervalMs)
+        put("p95ReportIntervalMs", profile.p95ReportIntervalMs)
+        put("reportIntervalMadMs", profile.reportIntervalMadMs)
+        put("axes", JSONObject().apply {
+            profile.axes.forEach { (name, axis) ->
+                put(name, JSONObject().apply {
+                    put("negativeReach", axis.negativeReach)
+                    put("positiveReach", axis.positiveReach)
+                    put("imbalancePercent", axis.imbalancePercent)
+                    put("span", axis.span)
+                })
+            }
+        })
+    }
+
+    private fun motionProfileFromJson(json: JSONObject): StickMotionProfileSnapshot {
+        require(json.optInt("schemaVersion", 0) == 1) { "Unsupported motion profile schema" }
+        val axesJson = json.getJSONObject("axes")
+        val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
+            val axis = axesJson.getJSONObject(name)
+            StickMotionProfileAxis(
+                negativeReach = axis.getDouble("negativeReach"),
+                positiveReach = axis.getDouble("positiveReach"),
+                imbalancePercent = axis.getDouble("imbalancePercent"),
+                span = axis.getInt("span")
+            )
+        }
+        return StickMotionProfileSnapshot(
+            sampleCount = json.getInt("sampleCount"),
+            axes = axes,
+            leftCoveragePercent = json.getDouble("leftCoveragePercent"),
+            rightCoveragePercent = json.getDouble("rightCoveragePercent"),
+            medianReportIntervalMs = json.getDouble("medianReportIntervalMs"),
+            p95ReportIntervalMs = json.getDouble("p95ReportIntervalMs"),
+            reportIntervalMadMs = json.getDouble("reportIntervalMadMs")
+        )
     }
 
     private fun controllerBaselineKey(): String? {
