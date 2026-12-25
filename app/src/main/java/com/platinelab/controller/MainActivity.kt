@@ -197,7 +197,8 @@ class MainActivity : Activity() {
                         result.textContent += '\\nالتغطية الزاوية: بيانات غير كافية بعد.';
                       }
                       if (data.rangeAssessment) {
-                        result.textContent += '\\nتقييم المدى: ' + data.rangeAssessment.leftStatus +
+                        result.textContent += '\\nتقييم مدى العصا اليسرى: ' + data.rangeAssessment.leftStatus +
+                          '\\nتقييم مدى العصا اليمنى: ' + data.rangeAssessment.rightStatus +
                           '\\n' + data.rangeAssessment.explanation;
                       } else {
                         result.textContent += '\\nتقييم المدى: بيانات غير كافية بعد.';
