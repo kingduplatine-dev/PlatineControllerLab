@@ -45,4 +45,14 @@ internal object HidFeatureTransfer {
             data = data
         )
     }
+    /**
+     * Android USB stacks may report the Feature SET_REPORT transfer length
+     * with or without the leading Report ID byte. Accept only either complete
+     * representation; never treat a short transfer as success.
+     */
+    fun isSetReportSuccess(transferred: Int, reportLength: Int): Boolean {
+        require(reportLength > 0)
+        return transferred == reportLength || transferred == reportLength + 1
+    }
+
 }
