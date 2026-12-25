@@ -1,0 +1,87 @@
+package com.platinelab.controller
+
+import kotlin.math.abs
+
+enum class StickReturnRepeatabilityStatus {
+    INSUFFICIENT_CYCLES,
+    REPEATABLE,
+    INTERMITTENT_OFFSET,
+    REPEATED_OFFSET
+}
+
+data class StickReturnAxisRepeatability(
+    val meanDelta: Double,
+    val maxAbsoluteDelta: Double,
+    val offsetCycles: Int
+)
+
+data class StickReturnRepeatabilityResult(
+    val status: StickReturnRepeatabilityStatus,
+    val totalCycles: Int,
+    val validCycles: Int,
+    val offsetCycles: Int,
+    val axes: Map<String, StickReturnAxisRepeatability>,
+    val explanation: String
+)
+
+/**
+ * Aggregates independent return-to-center cycles. It is read-only and does not
+ * alter controller calibration. Unstable/insufficient cycles are excluded.
+ */
+object StickReturnRepeatabilityAnalyzer {
+    const val MIN_VALID_CYCLES = 3
+    const val OFFSET_THRESHOLD = StickReturnAnalyzer.RETURN_DELTA_THRESHOLD
+
+    fun analyze(cycles: List<StickReturnResult>): StickReturnRepeatabilityResult {
+        val valid = cycles.filter {
+            it.status == StickReturnStatus.CONSISTENT_RETURN ||
+                it.status == StickReturnStatus.RETURN_OFFSET_DETECTED
+        }
+        if (valid.size < MIN_VALID_CYCLES) {
+            return StickReturnRepeatabilityResult(
+                StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES,
+                cycles.size, valid.size, 0, emptyMap(),
+                "يلزم 3 دورات صالحة على الأقل؛ الدورات غير المستقرة أو ناقصة العينات لا تدخل في المقارنة."
+            )
+        }
+
+        val axisNames = listOf("LX", "LY", "RX", "RY")
+        val axisResults = axisNames.mapNotNull { axis ->
+            val deltas = valid.mapNotNull { it.axes[axis]?.delta }
+            if (deltas.size != valid.size) return@mapNotNull null
+            axis to StickReturnAxisRepeatability(
+                meanDelta = deltas.average(),
+                maxAbsoluteDelta = deltas.maxOf { abs(it) },
+                offsetCycles = deltas.count { abs(it) >= OFFSET_THRESHOLD }
+            )
+        }.toMap()
+
+        if (axisResults.size != axisNames.size) {
+            return StickReturnRepeatabilityResult(
+                StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES,
+                cycles.size, valid.size, 0, axisResults,
+                "بعض الدورات لا تحتوي على بيانات المحاور كاملة؛ أعد الاختبار."
+            )
+        }
+
+        val totalOffsets = axisResults.values.sumOf { it.offsetCycles }
+        val status = when {
+            totalOffsets == 0 -> StickReturnRepeatabilityStatus.REPEATABLE
+            totalOffsets >= valid.size -> StickReturnRepeatabilityStatus.REPEATED_OFFSET
+            else -> StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET
+        }
+        val explanation = when (status) {
+            StickReturnRepeatabilityStatus.REPEATABLE ->
+                "الرجوع متكرر ضمن حد الاختبار في جميع الدورات الصالحة."
+            StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET ->
+                "ظهر اختلاف في بعض الدورات فقط؛ النتيجة متقطعة وتحتاج إعادة اختبار موجّه."
+            StickReturnRepeatabilityStatus.REPEATED_OFFSET ->
+                "ظهر اختلاف الرجوع بشكل متكرر؛ افحص المحور والاتجاه وأعد الاختبار قبل استنتاج وجود عطل."
+            StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES ->
+                "الدورات الصالحة غير كافية."
+        }
+        return StickReturnRepeatabilityResult(
+            status, cycles.size, valid.size, totalOffsets, axisResults, explanation
+        )
+    }
+}
