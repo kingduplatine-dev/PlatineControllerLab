@@ -1,0 +1,60 @@
+package com.platinelab.controller
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StickMotionQualityAnalyzerTest {
+    private fun samples(values: List<Int>) = values.map {
+        DualSenseStickSample(it, it, it, it)
+    }
+
+    @Test fun requiresAtLeastSixtySamples() {
+        assertNull(StickMotionQualityAnalyzer.analyze(samples((0..58).toList())))
+    }
+
+    @Test fun reportsNoMovementForStationaryCapture() {
+        val result = StickMotionQualityAnalyzer.analyze(samples(List(100) { 128 }))
+        assertNotNull(result)
+        assertEquals(StickTransitionStatus.NO_SIGNIFICANT_MOVEMENT, result!!.status)
+        assertEquals(0.0, result.leftX.medianStep, 0.0)
+    }
+
+    @Test fun regularRampDoesNotCreateSpikeWarnings() {
+        val result = StickMotionQualityAnalyzer.analyze(samples((60..159).toList()))
+        assertNotNull(result)
+        assertEquals(StickTransitionStatus.REGULAR_TRANSITIONS, result!!.status)
+        assertEquals(0, result.leftX.spikeCount)
+        assertEquals(1.0, result.leftX.medianStep, 0.0)
+    }
+
+    @Test fun repeatedAbruptChangesAreFlaggedAsIrregular() {
+        val values = MutableList(120) { 100 }
+        for (i in 10 until 110 step 10) {
+            values[i] = 150
+            if (i + 1 < values.size) values[i + 1] = 100
+        }
+        val result = StickMotionQualityAnalyzer.analyze(samples(values))
+        assertNotNull(result)
+        assertEquals(StickTransitionStatus.IRREGULAR_TRANSITIONS, result!!.status)
+        assertTrue(result.leftX.spikeCount >= StickMotionQualityAnalyzer.MIN_SPIKES_FOR_WARNING)
+    }
+
+    @Test fun reportsMetricsPerAxisIndependently() {
+        val data = (0 until 100).map { i ->
+            DualSenseStickSample(
+                leftX = 80 + i,
+                leftY = 128,
+                rightX = 128,
+                rightY = 128
+            )
+        }
+        val result = StickMotionQualityAnalyzer.analyze(data)
+        assertNotNull(result)
+        assertEquals(1.0, result!!.leftX.medianStep, 0.0)
+        assertEquals(0.0, result.leftY.medianStep, 0.0)
+        assertEquals(0.0, result.rightX.p95Step, 0.0)
+    }
+}
