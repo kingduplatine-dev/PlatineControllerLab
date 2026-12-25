@@ -431,6 +431,8 @@ class AndroidHidBridge(
                 (angle / (Math.PI / 4.0)).toInt().coerceIn(0, 7)
             }
         }.toSet().size
+        val rangeAdvice = StickSweepRangeAnalyzer.analyze(snapshot)
+        val angularAdvice = StickAngularCoverageAnalyzer.analyze(snapshot)
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
             put("elapsedMs", elapsed)
@@ -439,13 +441,50 @@ class AndroidHidBridge(
             put("leftStickActiveSamples", activeSamples)
             put("leftStickDirectionSectors", sectors)
             put("leftStickMaxRadius", radial.maxOrNull() ?: 0.0)
+            put("rangeAssessment", if (rangeAdvice == null) JSONObject.NULL else JSONObject().apply {
+                put("leftStatus", rangeAdvice.status.name)
+                put("rightStatus", rangeAdvice.status.name)
+                put("explanation", rangeAdvice.explanation)
+                put("axes", JSONObject().apply {
+                    put("LX", rangeAxisJson(rangeAdvice.leftX))
+                    put("LY", rangeAxisJson(rangeAdvice.leftY))
+                    put("RX", rangeAxisJson(rangeAdvice.rightX))
+                    put("RY", rangeAxisJson(rangeAdvice.rightY))
+                })
+            })
+            put("angularCoverage", if (angularAdvice == null) JSONObject.NULL else JSONObject().apply {
+                put("left", angularCoverageJson(angularAdvice.left))
+                put("right", angularCoverageJson(angularAdvice.right))
+            })
             put("explanation", when {
                 snapshot.size < 60 -> "عدد العينات قليل؛ تحقق من اتصال USB وكرر الاختبار."
                 activeSamples < 20 -> "لم تُسجل حركة كافية للعصا اليسرى."
                 sectors < 6 -> "الحركة لم تغطِّ اتجاهات كافية؛ أعد الاختبار بحركة دائرية كاملة."
-                else -> "اكتمل قياس مدى الحركة والتوازن التقريبي بين الاتجاهات. هذه قراءة تشخيصية وليست تعديلًا للمعايرة."
+                else -> "اكتمل القياس. راجع تقييم المدى والتغطية الزاوية لكل عصا أدناه. هذه قراءة تشخيصية وليست تعديلًا للمعايرة."
             })
         }.toString()
+    }
+
+    private fun rangeAxisJson(axis: StickSweepAxisRange) = JSONObject().apply {
+        put("min", axis.min)
+        put("max", axis.max)
+        put("span", axis.span)
+        put("negativeReach", axis.negativeReach)
+        put("positiveReach", axis.positiveReach)
+        put("imbalancePercent", axis.imbalanceRatio * 100.0)
+        put("touchesLowerBoundary", axis.touchesLowerBoundary)
+        put("touchesUpperBoundary", axis.touchesUpperBoundary)
+    }
+
+    private fun angularCoverageJson(coverage: StickAngularCoverage) = JSONObject().apply {
+        put("status", coverage.status.name)
+        put("sampleCount", coverage.sampleCount)
+        put("movingSampleCount", coverage.movingSampleCount)
+        put("coveredSectors", coverage.coveredSectorCount)
+        put("sectorCount", coverage.sectorCount)
+        put("coveragePercent", coverage.coverageRatio * 100.0)
+        put("sectorSamples", org.json.JSONArray().apply { coverage.sectorSamples.forEach { put(it) } })
+        put("missingSectors", org.json.JSONArray().apply { coverage.missingSectorIndices.forEach { put(it) } })
     }
 
     @JavascriptInterface
