@@ -50,6 +50,47 @@ if old not in source:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYFIX
 
+# Serialize each calibration SET_REPORT/GET_REPORT pair on the dedicated 0x82/0x83 channel.
+# This prevents concurrent calibration actions from consuming one another's acknowledgements.
+python3 - "$WORK_DIR/js/controllers/ds5-controller.js" <<'PYCAL'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+anchor = "  async calibrateSticksBegin() {"
+helper = """  async calibrationExchange(payload) {
+    const result = (this.calibrationChannel ?? Promise.resolve()).then(async () => {
+      await this.sendFeatureReport(0x82, payload);
+      return await this.receiveFeatureReport(0x83);
+    });
+    this.calibrationChannel = result.catch(() => {});
+    return result;
+  }
+
+"""
+if source.count(anchor) != 1:
+    raise SystemExit("Could not locate unique calibration method insertion point")
+source = source.replace(anchor, helper + anchor, 1)
+pairs = {
+  "await this.sendFeatureReport(0x82, [1,1,1]);\n\n      // Assert\n      const data = await this.receiveFeatureReport(0x83);":
+    "const data = await this.calibrationExchange([1,1,1]);",
+  "await this.sendFeatureReport(0x82, [3,1,1]);\n\n      // Assert\n      const data = await this.receiveFeatureReport(0x83);":
+    "const data = await this.calibrationExchange([3,1,1]);",
+  "await this.sendFeatureReport(0x82, [2,1,1]);\n\n      const data = await this.receiveFeatureReport(0x83);":
+    "const data = await this.calibrationExchange([2,1,1]);",
+  "await this.sendFeatureReport(0x82, [1,1,2]);\n\n      // Assert\n      const data = await this.receiveFeatureReport(0x83);":
+    "const data = await this.calibrationExchange([1,1,2]);",
+  "await this.sendFeatureReport(0x82, [2,1,2]);\n\n      // Assert\n      const data = await this.receiveFeatureReport(0x83);":
+    "const data = await this.calibrationExchange([2,1,2]);",
+}
+for old, new in pairs.items():
+    if old not in source:
+        raise SystemExit("Could not find expected calibration exchange: " + old.splitlines()[0])
+    source = source.replace(old, new, 1)
+path.write_text(source, encoding="utf-8")
+PYCAL
+
 # Harden NVS operations: verify the controller's reported memory state.
 python3 - "$WORK_DIR/js/controllers/ds5-controller.js" <<'PYNVS'
 from pathlib import Path
