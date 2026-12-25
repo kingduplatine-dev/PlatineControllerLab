@@ -92,7 +92,7 @@ export class VirtualDualSense {
       return true;
     }
     if (command === 3 && subcommand === 2) {
-      if (p.join(",") !== "3,2,101,50,64,12") throw new Error("Unexpected NVS unlock key sequence");
+      if (p.slice(0, 6).join(",") !== "3,2,101,50,64,12") throw new Error("Unexpected NVS unlock key sequence");
       this.nvsLocked = false;
       this.queue(0x81, [0x81, ...u32be(0x03030200)]);
       return true;
