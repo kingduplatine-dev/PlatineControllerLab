@@ -193,15 +193,17 @@ class AndroidHidBridge(
     @JavascriptInterface
     fun closeDevice(): Boolean {
         stopPolling()
-        val conn = connection
-        val intf = activeInterface
-        if (conn != null && intf != null) runCatching { conn.releaseInterface(intf) }
-        connection = null
-        activeInterface = null
-        inputEndpoint = null
-        outputEndpoint = null
-        featureReportLengths = emptyMap()
-        runCatching { conn?.close() }
+        synchronized(usbIoLock) {
+            val conn = connection
+            val intf = activeInterface
+            if (conn != null && intf != null) runCatching { conn.releaseInterface(intf) }
+            connection = null
+            activeInterface = null
+            inputEndpoint = null
+            outputEndpoint = null
+            featureReportLengths = emptyMap()
+            runCatching { conn?.close() }
+        }
         return true
     }
 
@@ -218,6 +220,7 @@ class AndroidHidBridge(
         val request = HidFeatureTransfer.buildGetReport(reportId, intf.id, reportLength)
         val buffer = request.data
         val count = synchronized(usbIoLock) {
+            if (connection !== conn || activeInterface !== intf) return@synchronized -1
             conn.controlTransfer(
                 request.requestType, request.request, request.value,
                 request.index, buffer, buffer.size, 1000
@@ -269,6 +272,7 @@ class AndroidHidBridge(
             ?: return false
         val report = request.data
         val count = synchronized(usbIoLock) {
+            if (connection !== conn || activeInterface !== intf) return@synchronized -1
             conn.controlTransfer(
                 request.requestType, request.request, request.value,
                 request.index, report, report.size, 1000
@@ -289,6 +293,7 @@ class AndroidHidBridge(
         packet[0] = reportId.toByte()
         System.arraycopy(payload, 0, packet, 1, payload.size)
         return synchronized(usbIoLock) {
+            if (connection !== conn || outputEndpoint !== endpoint) return@synchronized false
             conn.bulkTransfer(endpoint, packet, packet.size, 1000) == packet.size
         }
     }
