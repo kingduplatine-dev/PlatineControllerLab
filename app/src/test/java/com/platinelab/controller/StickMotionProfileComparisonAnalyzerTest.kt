@@ -32,16 +32,16 @@ class StickMotionProfileComparisonAnalyzerTest {
         )
 
         val result = StickMotionProfileComparisonAnalyzer.compare(before, after)
+            ?: throw AssertionError("Comparable profiles should produce metric deltas")
 
-        assertNotNull(result)
-        assertEquals(5.0, result.axes.getValue("LX").negativeReachDelta)
-        assertEquals(-2.0, result.axes.getValue("LX").positiveReachDelta)
-        assertEquals(6.0, result.axes.getValue("LX").imbalancePercentDelta)
+        assertEquals(5.0, result.axes.getValue("LX").negativeReachDelta, 0.0001)
+        assertEquals(-2.0, result.axes.getValue("LX").positiveReachDelta, 0.0001)
+        assertEquals(6.0, result.axes.getValue("LX").imbalancePercentDelta, 0.0001)
         assertEquals(3, result.axes.getValue("LX").spanDelta)
-        assertEquals(-6.25, result.leftCoveragePercentDelta)
-        assertEquals(0.5, result.medianReportIntervalMsDelta)
-        assertEquals(1.0, result.p95ReportIntervalMsDelta)
-        assertEquals(0.2, result.reportIntervalMadMsDelta)
+        assertEquals(-6.25, result.leftCoveragePercentDelta, 0.0001)
+        assertEquals(0.5, result.medianReportIntervalMsDelta, 0.0001)
+        assertEquals(1.0, result.p95ReportIntervalMsDelta, 0.0001)
+        assertEquals(0.2, result.reportIntervalMadMsDelta, 0.0001)
     }
 
     @Test
