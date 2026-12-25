@@ -331,6 +331,9 @@ test("real Android WebHID compatibility shim talks to the virtual DualSense", as
 test("original DS5Controller class runs calibration and NVS save against Virtual DualSense", async () => {
   const modulePath = process.env.UPSTREAM_DS5_CONTROLLER;
   assert.ok(modulePath, "UPSTREAM_DS5_CONTROLLER must point to the prepared upstream source");
+  // The upstream browser bundle assigns lang_set on window during module evaluation.
+  // Provide the minimal browser global needed to import the real controller in Node.
+  globalThis.window ??= {};
   const { pathToFileURL } = await import("node:url");
   const { default: DS5Controller } = await import(pathToFileURL(modulePath).href);
   const virtual = new VirtualDualSense({ driftX: 19, driftY: -13, rightDriftX: 7 });
