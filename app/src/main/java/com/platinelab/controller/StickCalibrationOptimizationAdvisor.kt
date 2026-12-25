@@ -8,7 +8,7 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 
 /** Evidence-based read-only guidance. No score and no controller writes. */
 object StickCalibrationOptimizationAdvisor {
-    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null): StickOptimizationAdvice {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
         if (center != null) when (center.status) {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
@@ -50,6 +50,24 @@ object StickCalibrationOptimizationAdvisor {
             findings += StickOptimizationFinding("USB_REPORT_TIMING_CONTEXT", StickOptimizationPriority.INFO, emptyList(),
                 "median=" + t.medianIntervalMs + "ms; p95=" + t.p95IntervalMs + "ms; MAD=" + t.medianAbsoluteDeviationMs + "ms; intervals=" + t.intervalCount,
                 "هذه فواصل وصول تقارير USB إلى الهاتف فقط؛ لا تقيس زمن استجابة اليد الداخلي أو تأخر اللعبة.")
+        }
+        if (returnRepeatability != null) when (returnRepeatability.status) {
+            StickReturnRepeatabilityStatus.REPEATED_OFFSET -> {
+                val axes = returnRepeatability.axes.filterValues {
+                    maxOf(it.positiveOffsetCycles, it.negativeOffsetCycles) >= 2
+                }.keys.sorted()
+                findings += StickOptimizationFinding(
+                    "REPEATED_RETURN_OFFSET", StickOptimizationPriority.ACTION, axes,
+                    "دورات صالحة=${returnRepeatability.validCycles}/${returnRepeatability.totalCycles}؛ دورات ظهر فيها انحراف=${returnRepeatability.offsetCycles}؛ المحاور=${axes.joinToString()}",
+                    "أعد اختبار الرجوع للمحاور المحددة؛ إذا استمر الانحراف في دورات مستقلة، افحص الآلية الميكانيكية قبل أي تعديل."
+                )
+            }
+            StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET -> findings += StickOptimizationFinding(
+                "INTERMITTENT_RETURN_OFFSET", StickOptimizationPriority.REVIEW, emptyList(),
+                "دورات صالحة=${returnRepeatability.validCycles}/${returnRepeatability.totalCycles}؛ ${returnRepeatability.explanation}",
+                "نفّذ دورات رجوع إضافية متطابقة لتحديد ما إذا كان الانحراف يتكرر."
+            )
+            else -> Unit
         }
         return StickOptimizationAdvice(findings)
     }
