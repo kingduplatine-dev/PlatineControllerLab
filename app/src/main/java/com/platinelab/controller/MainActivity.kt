@@ -78,6 +78,21 @@ class MainActivity : Activity() {
                     Log.i("PlatineWebConsole", "${message.message()} -- line ${message.lineNumber()} of ${message.sourceId()}")
                     return true
                 }
+
+                override fun onJsConfirm(
+                    view: WebView?,
+                    url: String?,
+                    message: String?,
+                    result: android.webkit.JsResult?
+                ): Boolean {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setMessage(message ?: "هل تريد المتابعة؟")
+                        .setPositiveButton("استبدال") { _, _ -> result?.confirm() }
+                        .setNegativeButton("إلغاء") { _, _ -> result?.cancel() }
+                        .setOnCancelListener { result?.cancel() }
+                        .show()
+                    return true
+                }
             }
         }
         hidBridge = AndroidHidBridge(this, webView)
