@@ -29,6 +29,28 @@ class StickCalibrationOptimizationAdvisorTest {
         assertEquals("USB_REPORT_TIMING_CONTEXT", f.code)
         assertTrue(f.recommendation.contains("لا تقيس زمن استجابة اليد"))
     }
+    private fun returnCycle(delta: Double): StickReturnResult {
+        val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
+            StickReturnAxisResult(127.0, if (name == "LX") 127.0 + delta else 127.0, if (name == "LX") delta else 0.0)
+        }
+        return StickReturnResult(StickReturnStatus.RETURN_OFFSET_DETECTED, 90, 90, axes, "offset")
+    }
+
+    @Test fun repeatedSameAxisReturnOffsetBecomesActionableFinding() {
+        val repeatability = StickReturnRepeatabilityAnalyzer.analyze(listOf(returnCycle(3.0), returnCycle(3.5), returnCycle(0.0)))
+        val advice = StickCalibrationOptimizationAdvisor.analyze(null, null, null, returnRepeatability = repeatability)
+        val finding = advice.findings.single()
+        assertEquals("REPEATED_RETURN_OFFSET", finding.code)
+        assertEquals(listOf("LX"), finding.axes)
+        assertEquals(StickOptimizationPriority.ACTION, finding.priority)
+    }
+
+    @Test fun oppositeDirectionOffsetsDoNotBecomeRepeatedSameDirectionFinding() {
+        val repeatability = StickReturnRepeatabilityAnalyzer.analyze(listOf(returnCycle(3.0), returnCycle(-3.0), returnCycle(0.0)))
+        val advice = StickCalibrationOptimizationAdvisor.analyze(null, null, null, returnRepeatability = repeatability)
+        assertEquals("INTERMITTENT_RETURN_OFFSET", advice.findings.single().code)
+    }
+
     @Test fun advisorNeverExposesCompositeScore() {
         assertTrue(StickCalibrationOptimizationAdvisor.analyze(sweep(), null, null).readOnly)
     }
