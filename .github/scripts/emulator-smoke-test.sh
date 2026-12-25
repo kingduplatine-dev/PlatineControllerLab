@@ -41,11 +41,15 @@ size="$(adb shell wm size | awk -F': ' '/Physical size/ {print $2; exit}')"
 width="${size%x*}"; height="${size#*x}"
 test -n "$width" && test -n "$height"
 # Tap the actual "Understood" button in the welcome dialog.
-# Its center is approximately 82% across and 74% down in the captured viewport.
+# Its center is approximately 82% across and 76% down in the captured viewport.
+# Tap slightly inside the button rather than on its upper border.
 tap_x=$((width * 82 / 100))
-tap_y=$((height * 74 / 100))
+tap_y=$((height * 76 / 100))
 adb shell input tap "$tap_x" "$tap_y"
-sleep 15
+sleep 3
+# A second center tap handles occasional missed WebView input on slow emulators.
+adb shell input tap "$tap_x" "$tap_y"
+sleep 12
 adb exec-out screencap -p > test-results/emulator-home.png
 test -s test-results/emulator-home.png
 # Capture diagnostics and fail on application-owned ANR or fatal JS/Java errors.
