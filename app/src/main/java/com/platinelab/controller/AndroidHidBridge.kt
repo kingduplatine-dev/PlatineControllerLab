@@ -281,6 +281,7 @@ class AndroidHidBridge(
             stickSamples.clear()
             stickReturnBaseline = emptyList()
             stickReturnPhase = 0
+            lastCompletedCenterAdvice = null
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = true
             stickDiagnosticActive = true
