@@ -41,6 +41,7 @@ data class StickMotionProfileComparison(
 object StickMotionProfileComparisonAnalyzer {
     const val MIN_SAMPLES = 60
     const val MIN_TIMING_INTERVALS = 30
+    private const val MAX_SAMPLE_COUNT_RELATIVE_DIFFERENCE = 0.20
 
     /**
      * Only full, sufficiently sampled captures are eligible. A capture with
@@ -82,6 +83,8 @@ object StickMotionProfileComparisonAnalyzer {
     ): StickMotionProfileComparison? {
         if (before == null || after == null ||
             before.sampleCount < MIN_SAMPLES || after.sampleCount < MIN_SAMPLES ||
+            kotlin.math.abs(after.sampleCount - before.sampleCount).toDouble() /
+                before.sampleCount.toDouble() > MAX_SAMPLE_COUNT_RELATIVE_DIFFERENCE ||
             before.axes.keys != after.axes.keys ||
             !before.medianReportIntervalMs.isFinite() ||
             !after.medianReportIntervalMs.isFinite()) return null
