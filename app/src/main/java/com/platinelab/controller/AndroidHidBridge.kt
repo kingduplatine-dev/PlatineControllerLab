@@ -354,16 +354,18 @@ class AndroidHidBridge(
     fun getStickDiagnostic(): String {
         val snapshot: List<DualSenseStickSample>
         val elapsed: Long
+        val captureDurationMs: Long
         synchronized(stickSamples) {
             snapshot = stickSamples.toList()
             elapsed = SystemClock.elapsedRealtime() - stickDiagnosticStartedAt
-            if (elapsed >= if (stickMotionDiagnosticActive) 8_000L else 5_000L) stickDiagnosticActive = false
+            captureDurationMs = if (stickMotionDiagnosticActive) 8_000L else 5_000L
+            if (elapsed >= captureDurationMs) stickDiagnosticActive = false
         }
         val advice = StickCalibrationAdvisor.analyze(snapshot)
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
             put("elapsedMs", elapsed)
-            put("complete", elapsed >= 5_000L)
+            put("complete", elapsed >= captureDurationMs)
             put("status", advice?.status?.name ?: StickAdviceStatus.INSUFFICIENT_DATA.name)
             put("confidence", advice?.confidence ?: 0.0)
             put("explanation", advice?.explanation ?: "Need at least ${StickCalibrationAdvice.MIN_SAMPLES} valid samples.")
