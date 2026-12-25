@@ -31,6 +31,10 @@ APP_PID="$(adb shell pidof -s com.platinelab.controller | xargs)"
 test -n "$APP_PID"
 sleep 20
 # Dismiss a host System UI "isn't responding" sheet if the emulator shows it.
+# Read dimensions before calculating the tap point.
+size="$(adb shell wm size | awk -F': ' '/Physical size/ {print $2; exit}')"
+width="${size%x*}"; height="${size#*x}"
+test -n "$width" && test -n "$height"
 # The center of its Wait row is approximately 28% across and 55% down.
 adb shell input tap "$((width * 28 / 100))" "$((height * 55 / 100))"
 sleep 5
