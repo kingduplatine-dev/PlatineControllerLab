@@ -12,11 +12,12 @@ class StickMotionProfileComparisonAnalyzerTest {
         rightCoverage: Double = 100.0,
         median: Double = 4.0,
         p95: Double = 5.0,
-        mad: Double = 0.2
+        mad: Double = 0.2,
+        capturedAt: Long = 1_000L
     ) = StickMotionProfileSnapshot(
         sampleCount,
         mapOf("LX" to lx, "LY" to lx, "RX" to lx, "RY" to lx),
-        leftCoverage, rightCoverage, median, p95, mad
+        leftCoverage, rightCoverage, median, p95, mad, capturedAt
     )
 
     @Test
@@ -28,7 +29,8 @@ class StickMotionProfileComparisonAnalyzerTest {
             rightCoverage = 100.0,
             median = 4.5,
             p95 = 6.0,
-            mad = 0.4
+            mad = 0.4,
+            capturedAt = 2_000L
         )
 
         val result = StickMotionProfileComparisonAnalyzer.compare(before, after)
@@ -49,13 +51,23 @@ class StickMotionProfileComparisonAnalyzerTest {
         assertNull(
             StickMotionProfileComparisonAnalyzer.compare(
                 profile(median = Double.NaN),
-                profile()
+                profile(capturedAt = 2_000L)
             )
         )
         assertNull(
             StickMotionProfileComparisonAnalyzer.compare(
                 profile(leftCoverage = 101.0),
-                profile()
+                profile(capturedAt = 2_000L)
+            )
+        )
+    }
+
+    @Test
+    fun rejectsComparingTheSameCaptureTwice() {
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.compare(
+                profile(capturedAt = 1_000L),
+                profile(capturedAt = 1_000L)
             )
         )
     }
@@ -63,7 +75,7 @@ class StickMotionProfileComparisonAnalyzerTest {
     @Test
     fun rejectsMissingOrTooSmallProfiles() {
         assertNull(StickMotionProfileComparisonAnalyzer.compare(null, profile()))
-        assertNull(StickMotionProfileComparisonAnalyzer.compare(profile(sampleCount = 59), profile()))
+        assertNull(StickMotionProfileComparisonAnalyzer.compare(profile(sampleCount = 59), profile(capturedAt = 2_000L)))
     }
 
     private fun validRange(status: StickSweepStatus = StickSweepStatus.BALANCED_SWEEP) =
@@ -118,7 +130,7 @@ class StickMotionProfileComparisonAnalyzerTest {
         assertNull(
             StickMotionProfileComparisonAnalyzer.compare(
                 profile(sampleCount = 600),
-                profile(sampleCount = 479)
+                profile(sampleCount = 479, capturedAt = 2_000L)
             )
         )
     }
