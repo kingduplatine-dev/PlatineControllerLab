@@ -128,7 +128,7 @@ class MainActivity : Activity() {
                     result.textContent = 'مقارنة المركز قبل/بعد: ' + data.status +
                       '\\nمحاور تحسنت: ' + data.improvedAxes +
                       ' | ثابتة/متعارضة: ' + data.unchangedAxes +
-                      ' | تراجعت: ' + data.regressedAxes + '\\n' + data.explanation;
+                      ' | تراجعت: ' + data.regressedAxes + ' | متضاربة المؤشرات: ' + data.mixedAxes + '\\n' + data.explanation;
                     if (data.axes) {
                       for (const axis of ['LX','LY','RX','RY']) {
                         const a = data.axes[axis];
