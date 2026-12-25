@@ -60,6 +60,7 @@ object StickMotionProfileComparisonAnalyzer {
         if (range.leftStatus == StickSweepStatus.INCOMPLETE_SWEEP ||
             range.rightStatus == StickSweepStatus.INCOMPLETE_SWEEP) return null
         if (!hasUsableCoverage(angular.left) || !hasUsableCoverage(angular.right)) return null
+        if (!hasUsableMotion(motion)) return null
         val timing = motion.sampleTiming ?: return null
         if (timing.intervalCount < MIN_TIMING_INTERVALS) return null
 
@@ -113,7 +114,8 @@ object StickMotionProfileComparisonAnalyzer {
     }
 
     private fun isValidSnapshot(value: StickMotionProfileSnapshot): Boolean {
-        if (value.sampleCount < MIN_SAMPLES || value.axes.keys != setOf("LX", "LY", "RX", "RY")) return false
+        if (value.sampleCount < MIN_SAMPLES || value.captureStartedAtEpochMs <= 0L ||
+            value.axes.keys != setOf("LX", "LY", "RX", "RY")) return false
         if (!value.leftCoveragePercent.isFinite() || value.leftCoveragePercent !in 0.0..100.0) return false
         if (!value.rightCoveragePercent.isFinite() || value.rightCoveragePercent !in 0.0..100.0) return false
         val timing = listOf(
@@ -122,11 +124,26 @@ object StickMotionProfileComparisonAnalyzer {
             value.reportIntervalMadMs
         )
         if (timing.any { !it.isFinite() || it < 0.0 }) return false
+        if (value.medianReportIntervalMs <= 0.0 ||
+            value.p95ReportIntervalMs < value.medianReportIntervalMs) return false
         return value.axes.values.all { axis ->
-            axis.negativeReach.isFinite() && axis.negativeReach >= 0.0 &&
-                axis.positiveReach.isFinite() && axis.positiveReach >= 0.0 &&
-                axis.imbalancePercent.isFinite() && axis.imbalancePercent >= 0.0 &&
-                axis.span >= 0
+            axis.negativeReach.isFinite() && axis.negativeReach in 0.0..127.5 &&
+                axis.positiveReach.isFinite() && axis.positiveReach in 0.0..127.5 &&
+                axis.imbalancePercent.isFinite() && axis.imbalancePercent in 0.0..100.0 &&
+                axis.span in 0..255
+        }
+    }
+
+    private fun hasUsableMotion(value: StickMotionQualityAdvice): Boolean {
+        if (value.status != StickTransitionStatus.REGULAR_TRANSITIONS) return false
+        val axes = listOf(value.leftX, value.leftY, value.rightX, value.rightY)
+        return axes.all { axis ->
+            axis.transitionCount > 0 &&
+                axis.spikeCount in 0..axis.transitionCount &&
+                axis.medianStep.isFinite() && axis.medianStep >= 0.0 &&
+                axis.p95Step.isFinite() && axis.p95Step >= axis.medianStep &&
+                axis.medianAbsoluteDeviation.isFinite() && axis.medianAbsoluteDeviation >= 0.0 &&
+                axis.spikeRatio.isFinite() && axis.spikeRatio in 0.0..1.0
         }
     }
 
