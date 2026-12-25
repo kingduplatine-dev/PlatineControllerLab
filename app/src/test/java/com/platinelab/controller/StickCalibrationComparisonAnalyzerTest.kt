@@ -22,6 +22,15 @@ class StickCalibrationComparisonAnalyzerTest {
         assertTrue(result.regressedAxes > 0)
     }
 
+    @Test fun reportsMixedWhenOneAxisImprovesAndAnotherRegresses() {
+        val result = StickCalibrationComparisonAnalyzer.analyze(
+            capture(136, 127), capture(129, 135)
+        )
+        assertEquals(CalibrationComparisonStatus.MIXED, result.status)
+        assertTrue(result.improvedAxes > 0)
+        assertTrue(result.regressedAxes > 0)
+    }
+
     @Test fun rejectsMovingCaptureInsteadOfComparingBadData() {
         val moving = List(120) { i ->
             DualSenseStickSample(if (i == 0) 80 else 128, 127, 128, 127)
