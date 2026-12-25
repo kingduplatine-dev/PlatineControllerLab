@@ -39,7 +39,7 @@ class StickMotionQualityAnalyzerTest {
         val result = StickMotionQualityAnalyzer.analyze(samples(values))
         assertNotNull(result)
         assertEquals(StickTransitionStatus.IRREGULAR_TRANSITIONS, result!!.status)
-        assertTrue(result.leftX.spikeCount >= StickMotionQualityAnalyzer.MIN_SPIKES_FOR_WARNING)
+        assertTrue(result.leftX.spikeCount >= 3)
     }
 
     @Test fun reportsMetricsPerAxisIndependently() {
