@@ -80,7 +80,7 @@ export class VirtualDualSense {
     }
     if (command === 12 && subcommand === 1) {
       if (this.nvsLocked) throw new Error("NVS is locked");
-      if (p.length !== 26) throw new Error("Fine-tune write must contain 12 little-endian 16-bit values");
+      if (p.length < 26) throw new Error("Fine-tune write must contain 12 little-endian 16-bit values");
       this.finetune = Array.from({ length: 12 }, (_, i) => p[2 + i * 2] | (p[3 + i * 2] << 8));
       this.pendingChanges = true;
       this.queue(0x81, [0x81, 12, 1, 0]);
@@ -325,4 +325,39 @@ test("real Android WebHID compatibility shim talks to the virtual DualSense", as
   }
   assert.equal(virtual.nvsLocked, true);
   assert.equal(virtual.sticks.left.centerX, 128);
+});
+
+
+test("original DS5Controller class runs calibration and NVS save against Virtual DualSense", async () => {
+  const modulePath = process.env.UPSTREAM_DS5_CONTROLLER;
+  assert.ok(modulePath, "UPSTREAM_DS5_CONTROLLER must point to the prepared upstream source");
+  const { pathToFileURL } = await import("node:url");
+  const { default: DS5Controller } = await import(pathToFileURL(modulePath).href);
+  const virtual = new VirtualDualSense({ driftX: 19, driftY: -13, rightDriftX: 7 });
+  const device = {
+    collections: [{ featureReports: [{ reportId: 0x80, items: [{ reportCount: 63 }] }, { reportId: 0x82, items: [{ reportCount: 63 }] }] }],
+    sendFeatureReport: async (reportId, data) => virtual.sendFeatureReport(reportId, data),
+    receiveFeatureReport: async reportId => new DataView(Uint8Array.from(virtual.receiveFeatureReport(reportId)).buffer),
+    get opened() { return virtual.connected; },
+    close: async () => virtual.disconnect()
+  };
+  const controller = new DS5Controller(device);
+  assert.deepEqual(await controller.calibrateSticksBegin(), { ok: true });
+  assert.deepEqual(await controller.calibrateSticksSample(), { ok: true });
+  assert.deepEqual(await controller.calibrateSticksEnd(), { ok: true });
+  assert.deepEqual(await controller.calibrateRangeBegin(), { ok: true });
+  assert.deepEqual(await controller.calibrateRangeEnd(), { ok: true });
+  assert.equal((await controller.queryNvStatus()).status, "locked");
+  await controller.nvsUnlock();
+  assert.equal((await controller.queryNvStatus()).status, "unlocked");
+  const values = Array.from({ length: 12 }, (_, i) => 4100 + i);
+  await controller.writeFinetuneData(values);
+  await controller.nvsLock();
+  assert.equal((await controller.queryNvStatus()).status, "locked");
+  assert.deepEqual(await controller.getInMemoryModuleData(), values);
+  virtual.disconnect();
+  virtual.reconnect();
+  assert.deepEqual(await controller.getInMemoryModuleData(), values);
+  assert.equal(virtual.sticks.left.centerX, 128);
+  assert.equal(virtual.sticks.left.centerY, 128);
 });
