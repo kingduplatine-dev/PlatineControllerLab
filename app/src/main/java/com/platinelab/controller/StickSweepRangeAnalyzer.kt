@@ -36,6 +36,8 @@ data class StickSweepRangeAdvice(
     val leftY: StickSweepAxisRange,
     val rightX: StickSweepAxisRange,
     val rightY: StickSweepAxisRange,
+    val leftStatus: StickSweepStatus,
+    val rightStatus: StickSweepStatus,
     val explanation: String
 )
 
@@ -57,14 +59,13 @@ object StickSweepRangeAnalyzer {
             samples.map { it.rightY }
         ).map(::range)
 
-        val incomplete = axes.any {
-            it.negativeReach < MIN_DIRECTIONAL_REACH ||
-                it.positiveReach < MIN_DIRECTIONAL_REACH
-        }
-        val asymmetric = axes.any { it.imbalanceRatio > MAX_IMBALANCE_RATIO }
+        val leftStatus = assessStick(axes[0], axes[1])
+        val rightStatus = assessStick(axes[2], axes[3])
         val status = when {
-            incomplete -> StickSweepStatus.INCOMPLETE_SWEEP
-            asymmetric -> StickSweepStatus.ASYMMETRIC_SWEEP
+            leftStatus == StickSweepStatus.INCOMPLETE_SWEEP || rightStatus == StickSweepStatus.INCOMPLETE_SWEEP ->
+                StickSweepStatus.INCOMPLETE_SWEEP
+            leftStatus == StickSweepStatus.ASYMMETRIC_SWEEP || rightStatus == StickSweepStatus.ASYMMETRIC_SWEEP ->
+                StickSweepStatus.ASYMMETRIC_SWEEP
             else -> StickSweepStatus.BALANCED_SWEEP
         }
         val explanation = when (status) {
@@ -78,8 +79,29 @@ object StickSweepRangeAnalyzer {
         }
 
         return StickSweepRangeAdvice(
-            status, samples.size, axes[0], axes[1], axes[2], axes[3], explanation
+            status = status,
+            sampleCount = samples.size,
+            leftX = axes[0],
+            leftY = axes[1],
+            rightX = axes[2],
+            rightY = axes[3],
+            leftStatus = leftStatus,
+            rightStatus = rightStatus,
+            explanation = explanation
         )
+    }
+
+    private fun assessStick(x: StickSweepAxisRange, y: StickSweepAxisRange): StickSweepStatus {
+        val incomplete = listOf(x, y).any {
+            it.negativeReach < MIN_DIRECTIONAL_REACH ||
+                it.positiveReach < MIN_DIRECTIONAL_REACH
+        }
+        val asymmetric = listOf(x, y).any { it.imbalanceRatio > MAX_IMBALANCE_RATIO }
+        return when {
+            incomplete -> StickSweepStatus.INCOMPLETE_SWEEP
+            asymmetric -> StickSweepStatus.ASYMMETRIC_SWEEP
+            else -> StickSweepStatus.BALANCED_SWEEP
+        }
     }
 
     private fun range(values: List<Int>): StickSweepAxisRange {
