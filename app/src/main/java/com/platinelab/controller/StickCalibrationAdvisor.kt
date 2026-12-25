@@ -39,7 +39,8 @@ data class StickCalibrationAdvice(
     val explanation: String
 ) {
     val centerCorrectionSuggested: Boolean
-        get() = status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET
+        get() = status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET &&
+            confidence >= MIN_CORRECTION_CONFIDENCE
 
     companion object {
         const val NOMINAL_CENTER = 127.5
@@ -47,6 +48,8 @@ data class StickCalibrationAdvice(
         const val MAX_STATIONARY_RANGE = 8
         const val MAX_STATIONARY_MAD = 2.0
         const val CENTER_OFFSET_THRESHOLD = 2.0
+        // Do not recommend a hardware calibration from a weak or noisy capture.
+        const val MIN_CORRECTION_CONFIDENCE = 0.75
     }
 }
 
@@ -84,7 +87,10 @@ object StickCalibrationAdvisor {
         val explanation = when (status) {
             StickAdviceStatus.MOVEMENT_DETECTED -> "The stick moved during capture. Repeat with both sticks untouched."
             StickAdviceStatus.EXCESSIVE_NOISE -> "The readings fluctuate too much for a safe center estimate. Repeat the test."
-            StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> "The stationary median is offset from nominal center. Run the supported center calibration, then verify again."
+            StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> if (confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE)
+                "The stationary median is offset from nominal center with sufficient capture quality. The supported center calibration may be considered, then verify again."
+            else
+                "A possible center offset was measured, but capture confidence is too low to recommend calibration. Repeat the stationary test before changing controller calibration."
             StickAdviceStatus.CENTERED -> "All four axes are close to nominal center with a stable capture."
             StickAdviceStatus.INSUFFICIENT_DATA -> "More samples are required."
         }
