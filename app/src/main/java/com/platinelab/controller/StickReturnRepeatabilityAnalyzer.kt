@@ -64,10 +64,15 @@ object StickReturnRepeatabilityAnalyzer {
             )
         }
 
-        val totalOffsets = axisResults.values.sumOf { it.offsetCycles }
+        // Count affected cycles, not axis-cycle events: several axes in one
+        // cycle must not masquerade as a repeated fault across independent cycles.
+        val affectedCycles = valid.count { cycle ->
+            axisNames.any { axis -> abs(cycle.axes.getValue(axis).delta) >= OFFSET_THRESHOLD }
+        }
+        val repeatedOnSameAxis = axisResults.values.any { it.offsetCycles >= 2 }
         val status = when {
-            totalOffsets == 0 -> StickReturnRepeatabilityStatus.REPEATABLE
-            totalOffsets >= valid.size -> StickReturnRepeatabilityStatus.REPEATED_OFFSET
+            affectedCycles == 0 -> StickReturnRepeatabilityStatus.REPEATABLE
+            repeatedOnSameAxis -> StickReturnRepeatabilityStatus.REPEATED_OFFSET
             else -> StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET
         }
         val explanation = when (status) {
@@ -81,7 +86,7 @@ object StickReturnRepeatabilityAnalyzer {
                 "الدورات الصالحة غير كافية."
         }
         return StickReturnRepeatabilityResult(
-            status, cycles.size, valid.size, totalOffsets, axisResults, explanation
+            status, cycles.size, valid.size, affectedCycles, axisResults, explanation
         )
     }
 }
