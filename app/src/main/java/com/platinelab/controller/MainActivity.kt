@@ -129,7 +129,7 @@ class MainActivity : Activity() {
                         for (const axis of ['LX','LY','RX','RY']) {
                           const a = data.axes[axis];
                           if (a) result.textContent += '\\n' + axis + ': min=' + a.min + ' max=' + a.max +
-                            ' مدى=' + a.range + ' عدم تماثل=' + Number(a.asymmetryPercent).toFixed(1) + '%';
+                            ' مدى=' + a.range + ' عدم تماثل=' + (a.movementObserved ? Number(a.asymmetryPercent).toFixed(1) + '%' : 'غير محسوب (المحور لم يتحرك)');
                         }
                       }
                       if (data.complete || Date.now() - start > 10000) {
