@@ -27,6 +27,7 @@ data class StickCalibrationComparison(
     val improvedAxes: Int,
     val unchangedAxes: Int,
     val regressedAxes: Int,
+    val mixedAxes: Int,
     val axes: Map<String, CalibrationAxisComparison>,
     val explanation: String
 )
@@ -47,7 +48,7 @@ object StickCalibrationComparisonAnalyzer {
     ): StickCalibrationComparison {
         if (!isComparable(before) || !isComparable(after)) {
             return StickCalibrationComparison(
-                CalibrationComparisonStatus.INCOMPARABLE, 0, 0, 0, emptyMap(),
+                CalibrationComparisonStatus.INCOMPARABLE, 0, 0, 0, 0, emptyMap(),
                 "لا يمكن المقارنة: يلزم تسجيلان ثابتان وكافيان دون حركة أو ضوضاء زائدة."
             )
         }
@@ -77,6 +78,7 @@ object StickCalibrationComparisonAnalyzer {
         var improved = 0
         var regressed = 0
         var unchanged = 0
+        var mixed = 0
         comparisons.values.forEach { axis ->
             val offsetDelta = axis.offsetImprovement
             val noiseDelta = axis.noiseImprovement
@@ -86,12 +88,12 @@ object StickCalibrationComparisonAnalyzer {
             when {
                 positive && !negative -> improved++
                 negative && !positive -> regressed++
-                positive && negative -> unchanged++
+                positive && negative -> mixed++
                 else -> unchanged++
             }
         }
         val status = when {
-            improved > 0 && regressed > 0 -> CalibrationComparisonStatus.MIXED
+            improved > 0 && regressed > 0 || mixed > 0 -> CalibrationComparisonStatus.MIXED
             improved > 0 -> CalibrationComparisonStatus.IMPROVED
             regressed > 0 -> CalibrationComparisonStatus.REGRESSED
             else -> CalibrationComparisonStatus.UNCHANGED
@@ -103,7 +105,7 @@ object StickCalibrationComparisonAnalyzer {
             CalibrationComparisonStatus.MIXED -> "تحسنت بعض المحاور بينما تراجعت محاور أخرى؛ لا يمكن إعلان تحسن شامل."
             CalibrationComparisonStatus.INCOMPARABLE -> "التسجيلان غير صالحين للمقارنة."
         }
-        return StickCalibrationComparison(status, improved, unchanged, regressed, comparisons, explanation)
+        return StickCalibrationComparison(status, improved, unchanged, regressed, mixed, comparisons, explanation)
     }
 
     private fun isComparable(advice: StickCalibrationAdvice?): Boolean =
