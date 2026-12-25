@@ -185,6 +185,7 @@ class MainActivity : Activity() {
                     const data = JSON.parse(window.AndroidHidBridge.compareStickMotionProfileToBaseline());
                     if (!data.success) { result.textContent = data.message; return; }
                     result.textContent = 'مقارنة الحركة قبل/بعد (فرق بعد - قبل):' +
+                      '\\nعدد العينات: ' + data.beforeSamples + ' ← ' + data.afterSamples +
                       '\\nتغطية العصا اليسرى: ' + data.leftCoveragePercentDelta.toFixed(1) + ' نقطة مئوية' +
                       '\\nتغطية العصا اليمنى: ' + data.rightCoveragePercentDelta.toFixed(1) + ' نقطة مئوية' +
                       '\\nوسيط فاصل USB: ' + data.medianReportIntervalMsDelta.toFixed(2) + ' ms' +
