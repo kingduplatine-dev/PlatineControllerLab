@@ -1,0 +1,121 @@
+package com.platinelab.controller
+
+/**
+ * A comparable, read-only snapshot of a completed guided stick sweep.
+ * Metrics remain separate: no synthetic score hides trade-offs between reach,
+ * angular coverage, and host-side USB report cadence.
+ */
+data class StickMotionProfileAxis(
+    val negativeReach: Double,
+    val positiveReach: Double,
+    val imbalancePercent: Double,
+    val span: Int
+)
+
+data class StickMotionProfileSnapshot(
+    val sampleCount: Int,
+    val axes: Map<String, StickMotionProfileAxis>,
+    val leftCoveragePercent: Double,
+    val rightCoveragePercent: Double,
+    val medianReportIntervalMs: Double,
+    val p95ReportIntervalMs: Double,
+    val reportIntervalMadMs: Double
+)
+
+data class StickMotionProfileAxisDelta(
+    val negativeReachDelta: Double,
+    val positiveReachDelta: Double,
+    val imbalancePercentDelta: Double,
+    val spanDelta: Int
+)
+
+data class StickMotionProfileComparison(
+    val axes: Map<String, StickMotionProfileAxisDelta>,
+    val leftCoveragePercentDelta: Double,
+    val rightCoveragePercentDelta: Double,
+    val medianReportIntervalMsDelta: Double,
+    val p95ReportIntervalMsDelta: Double,
+    val reportIntervalMadMsDelta: Double
+)
+
+object StickMotionProfileComparisonAnalyzer {
+    const val MIN_SAMPLES = 60
+    const val MIN_TIMING_INTERVALS = 30
+
+    /**
+     * Only full, sufficiently sampled captures are eligible. A capture with
+     * incomplete directional or angular coverage must not become a baseline.
+     */
+    fun createSnapshot(
+        range: StickSweepRangeAdvice?,
+        angular: DualStickAngularCoverageAdvice?,
+        motion: StickMotionQualityAdvice?
+    ): StickMotionProfileSnapshot? {
+        if (range == null || angular == null || motion == null) return null
+        if (range.sampleCount < MIN_SAMPLES || angular.left.sampleCount < MIN_SAMPLES ||
+            angular.right.sampleCount < MIN_SAMPLES || motion.sampleCount < MIN_SAMPLES) return null
+        if (range.leftStatus == StickSweepStatus.INCOMPLETE_SWEEP ||
+            range.rightStatus == StickSweepStatus.INCOMPLETE_SWEEP) return null
+        if (!hasUsableCoverage(angular.left) || !hasUsableCoverage(angular.right)) return null
+        val timing = motion.sampleTiming ?: return null
+        if (timing.intervalCount < MIN_TIMING_INTERVALS) return null
+
+        return StickMotionProfileSnapshot(
+            sampleCount = minOf(range.sampleCount, angular.left.sampleCount, angular.right.sampleCount, motion.sampleCount),
+            axes = mapOf(
+                "LX" to range.leftX.toProfileAxis(),
+                "LY" to range.leftY.toProfileAxis(),
+                "RX" to range.rightX.toProfileAxis(),
+                "RY" to range.rightY.toProfileAxis()
+            ),
+            leftCoveragePercent = angular.left.coverageRatio * 100.0,
+            rightCoveragePercent = angular.right.coverageRatio * 100.0,
+            medianReportIntervalMs = timing.medianIntervalMs,
+            p95ReportIntervalMs = timing.p95IntervalMs,
+            reportIntervalMadMs = timing.medianAbsoluteDeviationMs
+        )
+    }
+
+    fun compare(
+        before: StickMotionProfileSnapshot?,
+        after: StickMotionProfileSnapshot?
+    ): StickMotionProfileComparison? {
+        if (before == null || after == null ||
+            before.sampleCount < MIN_SAMPLES || after.sampleCount < MIN_SAMPLES ||
+            before.axes.keys != after.axes.keys ||
+            !before.medianReportIntervalMs.isFinite() ||
+            !after.medianReportIntervalMs.isFinite()) return null
+
+        val deltas = before.axes.mapValues { (axis, first) ->
+            val second = after.axes.getValue(axis)
+            StickMotionProfileAxisDelta(
+                negativeReachDelta = second.negativeReach - first.negativeReach,
+                positiveReachDelta = second.positiveReach - first.positiveReach,
+                imbalancePercentDelta = second.imbalancePercent - first.imbalancePercent,
+                spanDelta = second.span - first.span
+            )
+        }
+        return StickMotionProfileComparison(
+            axes = deltas,
+            leftCoveragePercentDelta = after.leftCoveragePercent - before.leftCoveragePercent,
+            rightCoveragePercentDelta = after.rightCoveragePercent - before.rightCoveragePercent,
+            medianReportIntervalMsDelta = after.medianReportIntervalMs - before.medianReportIntervalMs,
+            p95ReportIntervalMsDelta = after.p95ReportIntervalMs - before.p95ReportIntervalMs,
+            reportIntervalMadMsDelta = after.reportIntervalMadMs - before.reportIntervalMadMs
+        )
+    }
+
+    private fun hasUsableCoverage(value: StickAngularCoverage): Boolean =
+        value.sampleCount >= MIN_SAMPLES &&
+            value.status != StickAngularCoverageStatus.INSUFFICIENT_DATA &&
+            value.status != StickAngularCoverageStatus.CENTER_ONLY &&
+            value.status != StickAngularCoverageStatus.INCOMPLETE_ANGULAR_COVERAGE &&
+            value.coveredSectorCount >= StickAngularCoverageAnalyzer.MIN_COVERED_SECTORS
+
+    private fun StickSweepAxisRange.toProfileAxis() = StickMotionProfileAxis(
+        negativeReach = negativeReach,
+        positiveReach = positiveReach,
+        imbalancePercent = imbalanceRatio * 100.0,
+        span = span
+    )
+}
