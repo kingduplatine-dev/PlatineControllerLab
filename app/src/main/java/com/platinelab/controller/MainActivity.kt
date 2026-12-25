@@ -245,7 +245,7 @@ class MainActivity : Activity() {
                   }
                   this.disabled = true;
                   const start = Date.now();
-                  result.textContent = 'حرّك العصا اليسرى ببطء في دائرة كاملة لمدة 8 ثوانٍ...';
+                  result.textContent = 'حرّك العصوين اليسرى واليمنى معًا ببطء في دوائر كاملة لمدة 8 ثوانٍ...';
                   const timer = setInterval(function () {
                     try {
                       const data = JSON.parse(window.AndroidHidBridge.getStickMotionDiagnostic());
