@@ -64,7 +64,7 @@ class StickMotionQualityAnalyzerTest {
                 leftY = 128,
                 rightX = 128,
                 rightY = 128,
-                capturedAtNanos = i * 10_000_000L
+                capturedAtNanos = (i + 1) * 10_000_000L
             )
         }
         val result = StickMotionQualityAnalyzer.analyze(timed)
