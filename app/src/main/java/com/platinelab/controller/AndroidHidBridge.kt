@@ -247,7 +247,11 @@ class AndroidHidBridge(
      */
     @JavascriptInterface
     fun startStickDiagnostic(): Boolean {
+        // Do not start a timer that can report a misleading empty capture when
+        // the physical USB interface is not actually open and polling.
+        if (connection == null || activeInterface == null || !polling.get()) return false
         synchronized(stickSamples) {
+            if (connection == null || activeInterface == null || !polling.get()) return false
             stickSamples.clear()
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickDiagnosticActive = true
