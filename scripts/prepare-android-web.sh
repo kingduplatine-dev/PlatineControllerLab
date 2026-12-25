@@ -50,6 +50,48 @@ if old not in source:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PYFIX
 
+# Keep the center-calibration dialog visible when a protocol step fails.
+# Never auto-retry a command whose acknowledgement was unexpected.
+python3 - "$WORK_DIR/js/modals/calib-center-modal.js" <<'PYMODAL'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old = """  async next() {
+    la("calib_next");
+    const result = await this.calibrationGenerator.next();
+    if (result.done) {
+      this.calibrationGenerator = null;
+    }
+  }"""
+new = """  async next() {
+    if (this.calibrationFailed) return;
+    la("calib_next");
+    try {
+      const result = await this.calibrationGenerator.next();
+      if (result.done) this.calibrationGenerator = null;
+    } catch (error) {
+      this.calibrationFailed = true;
+      await this._hideSpinner();
+      $("#calibNext").prop("disabled", true);
+      const detail = error?.cause?.message || error?.message || "Unknown calibration error";
+      let panel = document.getElementById("platine-calibration-error");
+      if (!panel) {
+        panel = document.createElement("div");
+        panel.id = "platine-calibration-error";
+        panel.className = "alert alert-danger mt-3";
+        panel.setAttribute("role", "alert");
+        document.querySelector("#calibCenterModal .modal-body")?.appendChild(panel);
+      }
+      panel.textContent = "توقفت المعايرة لحماية اليد. لم تكتمل العملية. لا تعاود المحاولة قبل فحص الاتصال. التفاصيل: " + detail;
+      console.error("Stick center calibration stopped safely:", error);
+    }
+  }"""
+if source.count(old) != 1:
+    raise SystemExit("Could not find unique calibration next() implementation")
+path.write_text(source.replace(old, new, 1), encoding="utf-8")
+PYMODAL
+
 # Serialize each calibration SET_REPORT/GET_REPORT pair on the dedicated 0x82/0x83 channel.
 # This prevents concurrent calibration actions from consuming one another's acknowledgements.
 python3 - "$WORK_DIR/js/controllers/ds5-controller.js" <<'PYCAL'
