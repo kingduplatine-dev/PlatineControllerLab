@@ -1,0 +1,42 @@
+package com.platinelab.controller
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StickReturnAnalyzerTest {
+    private fun samples(lx: Int = 128, ly: Int = 128, count: Int = 120) =
+        List(count) { DualSenseStickSample(lx, ly, 128, 128) }
+
+    @Test fun requiresEnoughSamplesInBothPhases() {
+        val result = StickReturnAnalyzer.analyze(samples(count = 29), samples())
+        assertEquals(StickReturnStatus.INSUFFICIENT_DATA, result.status)
+    }
+
+    @Test fun recognizesConsistentReturn() {
+        val result = StickReturnAnalyzer.analyze(samples(), samples(lx = 129, ly = 127))
+        assertEquals(StickReturnStatus.CONSISTENT_RETURN, result.status)
+        assertEquals(1.0, result.axes.getValue("LX").delta, 0.001)
+    }
+
+    @Test fun detectsReturnCenterDifference() {
+        val result = StickReturnAnalyzer.analyze(samples(), samples(lx = 132))
+        assertEquals(StickReturnStatus.RETURN_OFFSET_DETECTED, result.status)
+        assertEquals(4.0, result.axes.getValue("LX").delta, 0.001)
+        assertTrue(result.explanation.contains("اختلف"))
+    }
+
+    @Test fun rejectsUnstableBaseline() {
+        val baseline = samples().toMutableList()
+        baseline[0] = DualSenseStickSample(100, 128, 128, 128)
+        val result = StickReturnAnalyzer.analyze(baseline, samples())
+        assertEquals(StickReturnStatus.UNSTABLE_BASELINE, result.status)
+    }
+
+    @Test fun rejectsUnstableReturn() {
+        val returned = samples().toMutableList()
+        for (i in returned.indices step 2) returned[i] = DualSenseStickSample(120, 128, 128, 128)
+        val result = StickReturnAnalyzer.analyze(samples(), returned)
+        assertEquals(StickReturnStatus.UNSTABLE_RETURN, result.status)
+    }
+}
