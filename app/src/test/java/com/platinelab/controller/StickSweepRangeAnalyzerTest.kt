@@ -42,6 +42,14 @@ class StickSweepRangeAnalyzerTest {
         assertTrue(result.leftX.imbalanceRatio > StickSweepRangeAnalyzer.MAX_IMBALANCE_RATIO)
     }
 
+    @Test fun assessesLeftAndRightRangeIndependently() {
+        val data = sweep().map { it.copy(rightX = 128, rightY = 127) }
+        val result = StickSweepRangeAnalyzer.analyze(data)
+        assertNotNull(result)
+        assertEquals(StickSweepStatus.BALANCED_SWEEP, result!!.leftStatus)
+        assertEquals(StickSweepStatus.INCOMPLETE_SWEEP, result.rightStatus)
+    }
+
     @Test fun exposesEachStickAndAxisIndependently() {
         val data = sweep().map { it.copy(rightY = 100) }
         val result = StickSweepRangeAnalyzer.analyze(data)
