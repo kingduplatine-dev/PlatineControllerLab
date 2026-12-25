@@ -30,6 +30,10 @@ test "$page_loaded" -eq 1
 APP_PID="$(adb shell pidof -s com.platinelab.controller | xargs)"
 test -n "$APP_PID"
 sleep 20
+# Dismiss a host System UI "isn't responding" sheet if the emulator shows it.
+# The center of its Wait row is approximately 28% across and 55% down.
+adb shell input tap "$((width * 28 / 100))" "$((height * 55 / 100))"
+sleep 5
 adb logcat -d --pid="$APP_PID" > test-results/logcat-before-ui.txt
 if grep -E 'FATAL EXCEPTION|AndroidRuntime: FATAL|RENDERER_GONE|Uncaught (TypeError|ReferenceError|SyntaxError)' test-results/logcat-before-ui.txt; then
   echo "FAIL: fatal Android or uncaught JavaScript error detected."
