@@ -47,10 +47,24 @@ class AndroidHidBridge(
 
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != permissionAction) return
             val device = if (Build.VERSION.SDK_INT >= 33)
                 intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
             else @Suppress("DEPRECATION") (intent.getParcelableExtra(UsbManager.EXTRA_DEVICE) as? UsbDevice)
+
+            if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
+                if (device != null && device.vendorId == 0x054c && device.productId == 0x0ce6) {
+                    activity.runOnUiThread {
+                        closeDevice()
+                        pendingDevice = null
+                        webView.evaluateJavascript(
+                            "window.__androidHidDisconnected && window.__androidHidDisconnected()", null
+                        )
+                    }
+                }
+                return
+            }
+
+            if (intent.action != permissionAction) return
             val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
             if (granted && device != null) resolveDevice(device)
             else rejectDevice("لم يتم منح إذن USB")
@@ -58,7 +72,9 @@ class AndroidHidBridge(
     }
 
     init {
-        val filter = IntentFilter(permissionAction)
+        val filter = IntentFilter(permissionAction).apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             activity.registerReceiver(permissionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -357,18 +373,15 @@ class AndroidHidBridge(
         polling.set(true)
         pollThread = Thread({
             val packet = ByteArray(maxOf(endpoint.maxPacketSize, 64))
-            var consecutiveReadErrors = 0
             while (polling.get()) {
                 val count = synchronized(usbIoLock) {
                     conn.bulkTransfer(endpoint, packet, packet.size, 100)
                 }
-                if (count < 0) {
-                    // A short polling timeout is not proof of a physical disconnect.
-                    consecutiveReadErrors++
-                    if (consecutiveReadErrors >= 10) break
-                    continue
-                }
-                consecutiveReadErrors = 0
+                // Android reports a bulkTransfer timeout as -1. An idle controller
+                // can legitimately produce no packet during a polling window, so
+                // never infer physical removal from consecutive timeouts. The
+                // USB_DEVICE_DETACHED broadcast is the authoritative disconnect signal.
+                if (count < 0) continue
                 if (count > 1) {
                     val reportId = packet[0].toInt() and 0xff
                     val payload = Base64.encodeToString(packet.copyOfRange(1, count), Base64.NO_WRAP)
