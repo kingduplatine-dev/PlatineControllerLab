@@ -44,6 +44,7 @@ class AndroidHidBridge(
     @Volatile private var stickDiagnosticStartedAt = 0L
     private var stickReturnBaseline: List<DualSenseStickSample> = emptyList()
     @Volatile private var stickReturnPhase = 0
+    @Volatile private var lastCompletedCenterAdvice: StickCalibrationAdvice? = null
 
     private fun traceFeature(entry: String) {
         featureTrace.add(entry)
@@ -259,6 +260,7 @@ class AndroidHidBridge(
             stickSamples.clear()
             stickReturnBaseline = emptyList()
             stickReturnPhase = 0
+            lastCompletedCenterAdvice = null
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = false
             stickDiagnosticActive = true
@@ -526,6 +528,7 @@ class AndroidHidBridge(
             if (elapsed >= captureDurationMs) stickDiagnosticActive = false
         }
         val advice = StickCalibrationAdvisor.analyze(snapshot)
+        if (elapsed >= 5_000L && advice != null) lastCompletedCenterAdvice = advice
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
             put("elapsedMs", elapsed)
@@ -551,6 +554,126 @@ class AndroidHidBridge(
         put("min", axis.min)
         put("max", axis.max)
         put("range", axis.range)
+    }
+
+
+    /**
+     * Saves the last completed stationary center capture for this controller.
+     * The raw USB serial is never stored; only a one-way SHA-256-derived key is used.
+     */
+    @JavascriptInterface
+    fun saveStickCenterBaseline(): String {
+        val advice = lastCompletedCenterAdvice
+            ?: return JSONObject().put("success", false)
+                .put("message", "أكمل اختبار الثبات أولاً قبل حفظ خط الأساس.").toString()
+        if (advice.status != StickAdviceStatus.CENTERED &&
+            advice.status != StickAdviceStatus.POSSIBLE_CENTER_OFFSET) {
+            return JSONObject().put("success", false)
+                .put("message", "نتيجة اختبار الثبات غير صالحة لحفظ خط أساس.").toString()
+        }
+        val key = controllerBaselineKey()
+            ?: return JSONObject().put("success", false)
+                .put("message", "تعذر قراءة رقم تسلسلي ثابت لليد؛ لم يُحفظ خط الأساس لتجنب خلط أيدي التحكم.").toString()
+        val payload = centerAdviceToJson(advice).toString()
+        activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+            .edit().putString("center_$key", payload).apply()
+        return JSONObject().put("success", true)
+            .put("message", "تم حفظ خط أساس المركز لهذه اليد على هذا الجهاز.").toString()
+    }
+
+    /** Compares the last completed stationary capture with this controller's saved baseline. */
+    @JavascriptInterface
+    fun compareStickCenterToBaseline(): String {
+        val current = lastCompletedCenterAdvice
+            ?: return JSONObject().put("success", false)
+                .put("message", "أكمل اختبار الثبات بعد المعايرة أولاً.").toString()
+        val key = controllerBaselineKey()
+            ?: return JSONObject().put("success", false)
+                .put("message", "تعذر تحديد هوية اليد بأمان؛ لا يمكن استرجاع خط الأساس.").toString()
+        val saved = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+            .getString("center_$key", null)
+            ?: return JSONObject().put("success", false)
+                .put("message", "لا يوجد خط أساس محفوظ لهذه اليد. احفظ نتيجة اختبار قبل المعايرة أولاً.").toString()
+        val before = runCatching { centerAdviceFromJson(JSONObject(saved)) }.getOrNull()
+            ?: return JSONObject().put("success", false)
+                .put("message", "تعذر قراءة خط الأساس المحفوظ. أعد تسجيله.").toString()
+        val comparison = StickCalibrationComparisonAnalyzer.analyze(before, current)
+        return JSONObject().apply {
+            put("success", true)
+            put("status", comparison.status.name)
+            put("improvedAxes", comparison.improvedAxes)
+            put("unchangedAxes", comparison.unchangedAxes)
+            put("regressedAxes", comparison.regressedAxes)
+            put("explanation", comparison.explanation)
+            put("axes", JSONObject().apply {
+                comparison.axes.forEach { (name, axis) ->
+                    put(name, JSONObject().apply {
+                        put("beforeAbsoluteOffset", axis.beforeAbsoluteOffset)
+                        put("afterAbsoluteOffset", axis.afterAbsoluteOffset)
+                        put("offsetImprovement", axis.offsetImprovement)
+                        put("beforeNoiseMad", axis.beforeNoiseMad)
+                        put("afterNoiseMad", axis.afterNoiseMad)
+                        put("noiseImprovement", axis.noiseImprovement)
+                        put("beforeRange", axis.beforeRange)
+                        put("afterRange", axis.afterRange)
+                    })
+                }
+            })
+        }.toString()
+    }
+
+    private fun controllerBaselineKey(): String? {
+        val device = pendingDevice ?: findSupportedDevice() ?: return null
+        val serial = runCatching { device.serialNumber }.getOrNull()
+            ?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(serial.toByteArray(Charsets.UTF_8))
+        return digest.take(12).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun centerAdviceToJson(advice: StickCalibrationAdvice) = JSONObject().apply {
+        put("status", advice.status.name)
+        put("sampleCount", advice.sampleCount)
+        put("confidence", advice.confidence)
+        put("explanation", advice.explanation)
+        put("axes", JSONObject().apply {
+            put("LX", calibrationAxisToJson(advice.leftX))
+            put("LY", calibrationAxisToJson(advice.leftY))
+            put("RX", calibrationAxisToJson(advice.rightX))
+            put("RY", calibrationAxisToJson(advice.rightY))
+        })
+    }
+
+    private fun calibrationAxisToJson(axis: AxisCalibrationEstimate) = JSONObject().apply {
+        put("median", axis.median)
+        put("offset", axis.offsetFromNominal)
+        put("mad", axis.medianAbsoluteDeviation)
+        put("min", axis.min)
+        put("max", axis.max)
+    }
+
+    private fun centerAdviceFromJson(json: JSONObject): StickCalibrationAdvice {
+        val axes = json.getJSONObject("axes")
+        fun axis(name: String): AxisCalibrationEstimate {
+            val value = axes.getJSONObject(name)
+            return AxisCalibrationEstimate(
+                median = value.getDouble("median"),
+                offsetFromNominal = value.getDouble("offset"),
+                medianAbsoluteDeviation = value.getDouble("mad"),
+                min = value.getInt("min"),
+                max = value.getInt("max")
+            )
+        }
+        return StickCalibrationAdvice(
+            status = StickAdviceStatus.valueOf(json.getString("status")),
+            sampleCount = json.getInt("sampleCount"),
+            leftX = axis("LX"),
+            leftY = axis("LY"),
+            rightX = axis("RX"),
+            rightY = axis("RY"),
+            confidence = json.getDouble("confidence"),
+            explanation = json.optString("explanation")
+        )
     }
 
     @JavascriptInterface
