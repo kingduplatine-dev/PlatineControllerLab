@@ -1,0 +1,43 @@
+package com.platinelab.controller
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class HidFeatureTransferTest {
+    @Test
+    fun setReportPrependsReportIdAndPadsToDescriptorLength() {
+        val transfer = HidFeatureTransfer.buildSetReport(0x80, 3, byteArrayOf(0x0c, 0x02), 4)!!
+        assertEquals(0x21, transfer.requestType)
+        assertEquals(0x09, transfer.request)
+        assertEquals(0x0380, transfer.value)
+        assertEquals(3, transfer.index)
+        assertArrayEquals(byteArrayOf(0x80.toByte(), 0x0c, 0x02, 0, 0), transfer.data)
+    }
+
+    @Test
+    fun setReportPreservesFullPayloadAndReportId() {
+        val payload = ByteArray(63) { it.toByte() }
+        val transfer = HidFeatureTransfer.buildSetReport(0x82, 5, payload, 63)!!
+        assertEquals(64, transfer.data.size)
+        assertEquals(0x82.toByte(), transfer.data[0])
+        assertArrayEquals(payload, transfer.data.copyOfRange(1, 64))
+        assertEquals(0x0382, transfer.value)
+    }
+
+    @Test
+    fun setReportRejectsPayloadLargerThanDescriptor() {
+        assertNull(HidFeatureTransfer.buildSetReport(0x80, 3, ByteArray(5), 4))
+    }
+
+    @Test
+    fun getReportUsesClassInterfaceInRequestAndReservesReportIdByte() {
+        val transfer = HidFeatureTransfer.buildGetReport(0x81, 3, 63)
+        assertEquals(0xA1, transfer.requestType)
+        assertEquals(0x01, transfer.request)
+        assertEquals(0x0381, transfer.value)
+        assertEquals(3, transfer.index)
+        assertEquals(64, transfer.data.size)
+    }
+}
