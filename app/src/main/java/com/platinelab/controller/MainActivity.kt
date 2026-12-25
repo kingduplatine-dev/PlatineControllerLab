@@ -155,7 +155,7 @@ class MainActivity : Activity() {
                   const timer = setInterval(function () {
                     try {
                       const data = JSON.parse(window.AndroidHidBridge.getStickDiagnostic());
-                      result.textContent = 'العينات: ' + data.sampleCount + '\nالحالة: ' + data.status + '\nالثقة بجودة العينة: ' + (data.confidence * 100).toFixed(1) + '%\n' + data.explanation;
+                      result.textContent = 'العينات: ' + data.sampleCount + '\nالحالة: ' + data.status + '\nموثوقية القياس: ' + (data.confidence * 100).toFixed(1) + '%\n' + data.explanation;
                       if (data.axes) {
                         for (const axis of ['LX','LY','RX','RY']) {
                           const a = data.axes[axis];
