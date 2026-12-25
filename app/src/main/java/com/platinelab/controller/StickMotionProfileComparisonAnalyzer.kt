@@ -19,7 +19,8 @@ data class StickMotionProfileSnapshot(
     val rightCoveragePercent: Double,
     val medianReportIntervalMs: Double,
     val p95ReportIntervalMs: Double,
-    val reportIntervalMadMs: Double
+    val reportIntervalMadMs: Double,
+    val captureStartedAtEpochMs: Long = 0L
 )
 
 data class StickMotionProfileAxisDelta(
@@ -50,7 +51,8 @@ object StickMotionProfileComparisonAnalyzer {
     fun createSnapshot(
         range: StickSweepRangeAdvice?,
         angular: DualStickAngularCoverageAdvice?,
-        motion: StickMotionQualityAdvice?
+        motion: StickMotionQualityAdvice?,
+        captureStartedAtEpochMs: Long = 0L
     ): StickMotionProfileSnapshot? {
         if (range == null || angular == null || motion == null) return null
         if (range.sampleCount < MIN_SAMPLES || angular.left.sampleCount < MIN_SAMPLES ||
@@ -73,7 +75,8 @@ object StickMotionProfileComparisonAnalyzer {
             rightCoveragePercent = angular.right.coverageRatio * 100.0,
             medianReportIntervalMs = timing.medianIntervalMs,
             p95ReportIntervalMs = timing.p95IntervalMs,
-            reportIntervalMadMs = timing.medianAbsoluteDeviationMs
+            reportIntervalMadMs = timing.medianAbsoluteDeviationMs,
+            captureStartedAtEpochMs = captureStartedAtEpochMs
         )
         return snapshot.takeIf(::isValidSnapshot)
     }
@@ -84,6 +87,8 @@ object StickMotionProfileComparisonAnalyzer {
     ): StickMotionProfileComparison? {
         if (before == null || after == null ||
             !isValidSnapshot(before) || !isValidSnapshot(after) ||
+            before.captureStartedAtEpochMs <= 0L ||
+            after.captureStartedAtEpochMs <= before.captureStartedAtEpochMs ||
             kotlin.math.abs(after.sampleCount - before.sampleCount).toDouble() /
                 before.sampleCount.toDouble() > MAX_SAMPLE_COUNT_RELATIVE_DIFFERENCE ||
             before.axes.keys != after.axes.keys) return null
