@@ -97,18 +97,18 @@ object StickCalibrationAdvisor {
 
     private fun estimate(values: List<Int>): AxisCalibrationEstimate {
         val sorted = values.sorted()
-        val median = median(sorted)
+        val median = medianInts(sorted)
         val deviations = sorted.map { abs(it - median) }.sorted()
         return AxisCalibrationEstimate(
             median = median,
             offsetFromNominal = median - StickCalibrationAdvice.NOMINAL_CENTER,
-            medianAbsoluteDeviation = median(deviations),
+            medianAbsoluteDeviation = medianDoubles(deviations),
             min = sorted.first(),
             max = sorted.last()
         )
     }
 
-    private fun median(sorted: List<Double>): Double {
+    private fun medianDoubles(sorted: List<Double>): Double {
         if (sorted.isEmpty()) return 0.0
         val middle = sorted.size / 2
         return if (sorted.size % 2 == 0) {
@@ -116,5 +116,11 @@ object StickCalibrationAdvisor {
         } else sorted[middle]
     }
 
-    private fun median(sorted: List<Int>): Double = median(sorted.map(Int::toDouble))
+    private fun medianInts(sorted: List<Int>): Double {
+        if (sorted.isEmpty()) return 0.0
+        val middle = sorted.size / 2
+        return if (sorted.size % 2 == 0) {
+            (sorted[middle - 1].toDouble() + sorted[middle].toDouble()) / 2.0
+        } else sorted[middle].toDouble()
+    }
 }
