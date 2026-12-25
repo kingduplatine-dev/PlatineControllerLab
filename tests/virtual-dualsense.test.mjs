@@ -335,7 +335,13 @@ test("original DS5Controller class runs calibration and NVS save against Virtual
   // Provide the minimal browser global needed to import the real controller in Node.
   globalThis.window ??= {};
   const { pathToFileURL } = await import("node:url");
-  const { default: DS5Controller } = await import(pathToFileURL(modulePath).href);
+  const controllerUrl = pathToFileURL(modulePath);
+  // The upstream controller expects analytics to be initialized by the browser app.
+  // Stub the transport so tests never send analytics or make network requests.
+  globalThis.$ ??= { ajax: () => undefined };
+  const { initAnalyticsApi } = await import(new URL("../utils.js", controllerUrl));
+  initAnalyticsApi({ gj: "virtual-test", gu: "virtual-test" });
+  const { default: DS5Controller } = await import(controllerUrl.href);
   const virtual = new VirtualDualSense({ driftX: 19, driftY: -13, rightDriftX: 7 });
   const device = {
     collections: [{ featureReports: [{ reportId: 0x80, items: [{ reportCount: 63 }] }, { reportId: 0x82, items: [{ reportCount: 63 }] }] }],
