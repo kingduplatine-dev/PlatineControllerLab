@@ -10,17 +10,24 @@ for attempt in $(seq 1 90); do
   sleep 2
 done
 test "$ready" -eq 1
+APP_ID="com.platinelab.controller"
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am force-stop com.platinelab.controller
-adb shell am start -W -n com.platinelab.controller/.MainActivity
+adb shell am force-stop "$APP_ID"
+# Resolve the launcher from the installed package instead of assuming its class name.
+launcher="$(adb shell cmd package resolve-activity --brief "$APP_ID" | tr -d '\r' | tail -n 1)"
+if [[ "$launcher" != */* ]]; then
+  echo "FAIL: could not resolve launcher activity for $APP_ID: $launcher"
+  exit 1
+fi
+adb shell am start -W -n "$launcher"
 resumed=""
 for attempt in $(seq 1 60); do
   resumed="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true)"
-  if echo "$resumed" | grep -q 'com.platinelab.controller/.MainActivity'; then break; fi
+  if echo "$resumed" | grep -Fq "$launcher"; then break; fi
   sleep 2
 done
 echo "$resumed"
-echo "$resumed" | grep -q 'com.platinelab.controller/.MainActivity'
+echo "$resumed" | grep -Fq "$launcher"
 page_loaded=0
 for attempt in $(seq 1 90); do
   if adb logcat -d -s PlatineWebView:I | grep -q 'PAGE_FINISHED url=https://appassets.androidplatform.net/assets/www/index.html'; then page_loaded=1; break; fi
