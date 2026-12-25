@@ -29,6 +29,14 @@ class StickCalibrationAdvisorTest {
         assertTrue(result.centerCorrectionSuggested)
     }
 
+    @Test fun rawMedian127HasOffsetMinusHalfNotMinusTenPointFive() {
+        val data = List(120) { DualSenseStickSample(131, 129, 130, 127) }
+        val result = StickCalibrationAdvisor.analyze(data)
+        assertNotNull(result)
+        assertEquals(127.0, result!!.rightY.median, 0.001)
+        assertEquals(-0.5, result.rightY.offsetFromNominal, 0.001)
+    }
+
     @Test fun movementTakesPriorityOverOffset() {
         val data = samples().toMutableList()
         data[0] = DualSenseStickSample(100, 127, 128, 127)
