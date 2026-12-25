@@ -255,6 +255,7 @@ class AndroidHidBridge(
             if (connection == null || activeInterface == null || !polling.get()) return false
             stickSamples.clear()
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
+            stickMotionDiagnosticActive = false
             stickDiagnosticActive = true
         }
         return true
