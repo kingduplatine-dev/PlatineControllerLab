@@ -107,9 +107,42 @@ class MainActivity : Activity() {
                 if (panel) { panel.remove(); return; }
                 panel = document.createElement('section');
                 panel.id = 'platine-stick-diagnostic-panel';
-                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): حرّك العصا اليسرى ببطء في دائرة كاملة طوال مدة الاختبار.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
+                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><button id="platine-stick-save-baseline">حفظ خط الأساس قبل المعايرة</button><button id="platine-stick-compare-baseline">مقارنة مع خط الأساس</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): حرّك العصا اليسرى ببطء في دائرة كاملة طوال مدة الاختبار.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
                 document.body.appendChild(panel);
                 panel.querySelector('#platine-stick-close').onclick = () => panel.remove();
+
+                panel.querySelector('#platine-stick-save-baseline').onclick = function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  try {
+                    const data = JSON.parse(window.AndroidHidBridge.saveStickCenterBaseline());
+                    result.textContent = data.message;
+                  } catch (error) {
+                    result.textContent = 'تعذر حفظ خط الأساس: ' + error.message;
+                  }
+                };
+                panel.querySelector('#platine-stick-compare-baseline').onclick = function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  try {
+                    const data = JSON.parse(window.AndroidHidBridge.compareStickCenterToBaseline());
+                    if (!data.success) { result.textContent = data.message; return; }
+                    result.textContent = 'مقارنة المركز قبل/بعد: ' + data.status +
+                      '\\nمحاور تحسنت: ' + data.improvedAxes +
+                      ' | ثابتة/متعارضة: ' + data.unchangedAxes +
+                      ' | تراجعت: ' + data.regressedAxes + '\\n' + data.explanation;
+                    if (data.axes) {
+                      for (const axis of ['LX','LY','RX','RY']) {
+                        const a = data.axes[axis];
+                        if (a) result.textContent += '\\n' + axis +
+                          ' — انحراف المركز: ' + a.beforeAbsoluteOffset.toFixed(2) +
+                          ' ← ' + a.afterAbsoluteOffset.toFixed(2) +
+                          ' | MAD: ' + a.beforeNoiseMad.toFixed(2) +
+                          ' ← ' + a.afterNoiseMad.toFixed(2);
+                      }
+                    }
+                  } catch (error) {
+                    result.textContent = 'تعذرت المقارنة: ' + error.message;
+                  }
+                };
 
                 panel.querySelector('#platine-stick-return-start').onclick = function () {
                   const result = panel.querySelector('#platine-stick-result');
