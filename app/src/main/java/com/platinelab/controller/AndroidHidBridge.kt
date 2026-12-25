@@ -257,6 +257,8 @@ class AndroidHidBridge(
         synchronized(stickSamples) {
             if (connection == null || activeInterface == null || !polling.get()) return false
             stickSamples.clear()
+            stickReturnBaseline = emptyList()
+            stickReturnPhase = 0
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = false
             stickDiagnosticActive = true
@@ -275,6 +277,8 @@ class AndroidHidBridge(
         synchronized(stickSamples) {
             if (connection == null || activeInterface == null || !polling.get()) return false
             stickSamples.clear()
+            stickReturnBaseline = emptyList()
+            stickReturnPhase = 0
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = true
             stickDiagnosticActive = true
