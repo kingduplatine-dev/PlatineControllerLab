@@ -312,7 +312,9 @@ class AndroidHidBridge(
                     put("range", high - low)
                     put("negativeTravel", negativeTravel)
                     put("positiveTravel", positiveTravel)
-                    put("asymmetryPercent", if (total > 0.0) (kotlin.math.abs(positiveTravel - negativeTravel) / total) * 100.0 else 0.0)
+                    val movementObserved = (high - low) >= 16
+                put("movementObserved", movementObserved)
+                put("asymmetryPercent", if (movementObserved && total > 0.0) (kotlin.math.abs(positiveTravel - negativeTravel) / total) * 100.0 else JSONObject.NULL)
                 })
             }
         }
