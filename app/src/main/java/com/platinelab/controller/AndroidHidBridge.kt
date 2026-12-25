@@ -39,7 +39,8 @@ class AndroidHidBridge(
     @Volatile private var lastFeatureWrite = "No feature report sent yet"
     private val featureTrace = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val stickSamples = ArrayDeque<DualSenseStickSample>()
-    @Volatile private var stickDiagnosticActive = false\n    @Volatile private var stickMotionDiagnosticActive = false
+    @Volatile private var stickDiagnosticActive = false
+    @Volatile private var stickMotionDiagnosticActive = false
     @Volatile private var stickDiagnosticStartedAt = 0L
 
     private fun traceFeature(entry: String) {
