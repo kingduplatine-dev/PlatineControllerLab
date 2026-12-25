@@ -57,4 +57,27 @@ class StickMotionQualityAnalyzerTest {
         assertEquals(0.0, result.leftY.medianStep, 0.0)
         assertEquals(0.0, result.rightX.p95Step, 0.0)
     }
+    @Test fun reportsHostSamplingIntervalsWhenTimestampsAreAvailable() {
+        val timed = (0 until 100).map { i ->
+            DualSenseStickSample(
+                leftX = 80 + i,
+                leftY = 128,
+                rightX = 128,
+                rightY = 128,
+                capturedAtNanos = i * 10_000_000L
+            )
+        }
+        val result = StickMotionQualityAnalyzer.analyze(timed)
+        assertNotNull(result)
+        assertNotNull(result!!.sampleTiming)
+        assertEquals(99, result.sampleTiming!!.intervalCount)
+        assertEquals(10.0, result.sampleTiming.medianIntervalMs, 0.0)
+        assertEquals(10.0, result.sampleTiming.p95IntervalMs, 0.0)
+    }
+
+    @Test fun omitsTimingWhenSamplesHaveNoMonotonicTimestamps() {
+        val result = StickMotionQualityAnalyzer.analyze(samples((0..99).toList()))
+        assertNotNull(result)
+        assertEquals(null, result!!.sampleTiming)
+    }
 }
