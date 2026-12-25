@@ -240,6 +240,7 @@ test("real Android WebHID compatibility shim talks to the virtual DualSense", as
   const reportIds = [0x09, 0x20, 0x22, 0x80, 0x81, 0x82, 0x83];
   const bridge = {
     requestDevice() {
+      if (!virtual.connected) virtual.reconnect();
       context.window.__resolveAndroidHidDevice(JSON.stringify({
         vendorId: 0x054c, productId: 0x0ce6, productName: "Virtual DualSense"
       }));
@@ -280,9 +281,48 @@ test("real Android WebHID compatibility shim talks to the virtual DualSense", as
   assert.equal(response.getUint8(1), 12);
   assert.equal(response.getUint8(2), 2);
   assert.equal(response.getUint8(3), 2);
+
+  // Exercise the complete controller command path through the real Android WebHID shim.
+  const exchangeShim = async (reportId, payload, responseId) => {
+    await device.sendFeatureReport(reportId, new Uint8Array(payload));
+    return await device.receiveFeatureReport(responseId);
+  };
+  for (const [payload, expected] of [
+    [[1, 1, 1], 0x83010101],
+    [[3, 1, 1], 0x83010101],
+    [[2, 1, 1], 0x83010102],
+    [[1, 1, 2], 0x83010201],
+    [[2, 1, 2], 0x83010202]
+  ]) {
+    const ack = await exchangeShim(0x82, payload, 0x83);
+    assert.equal(ack.getUint32(0, false), expected);
+  }
+
+  const nvBefore = await exchangeShim(0x80, [3, 3], 0x81);
+  assert.equal(nvBefore.getUint32(1, false), 0x03030201);
+  await exchangeShim(0x80, [3, 2, 101, 50, 64, 12], 0x81);
+  const finetune = Array.from({ length: 12 }, (_, i) => 3200 + i);
+  const writePayload = [12, 1, ...finetune.flatMap(v => [v & 0xff, (v >>> 8) & 0xff])];
+  await exchangeShim(0x80, writePayload, 0x81);
+  await exchangeShim(0x80, [3, 1], 0x81);
+
   let disconnected = false;
   context.navigator.hid.addEventListener("disconnect", () => { disconnected = true; });
+  virtual.disconnect();
   context.window.__androidHidDisconnected();
   assert.equal(device.opened, false);
   assert.equal(disconnected, true);
+
+  // Re-request the virtual controller and verify values after the simulated reconnect.
+  const reconnectedDevices = await context.navigator.hid.requestDevice();
+  const reconnectedDevice = reconnectedDevices[0];
+  await reconnectedDevice.open();
+  await reconnectedDevice.sendFeatureReport(0x80, new Uint8Array([12, 2]));
+  const persisted = await reconnectedDevice.receiveFeatureReport(0x81);
+  assert.equal(persisted.getUint8(0), 0x81);
+  for (let i = 0; i < 12; i++) {
+    assert.equal(persisted.getUint16(4 + i * 2, true), finetune[i]);
+  }
+  assert.equal(virtual.nvsLocked, true);
+  assert.equal(virtual.sticks.left.centerX, 128);
 });
