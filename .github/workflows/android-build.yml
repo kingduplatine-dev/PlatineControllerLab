@@ -29,6 +29,9 @@ jobs:
       - name: Prepare original calibration GUI
         run: bash scripts/prepare-android-web.sh
 
+      - name: Run Virtual DualSense protocol and calibration tests
+        run: node --test tests/virtual-dualsense.test.mjs
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
