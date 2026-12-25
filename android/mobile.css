@@ -338,3 +338,22 @@ table { max-width:100%; }
   /* Prevent fixed/absolute content from stealing taps near the bottom edge. */
   #aboutdrift, footer { pointer-events:none !important; }
 }
+
+/* Keep the language selector readable against the dark Android header. */
+.navbar .dropdown-toggle,
+.navbar #navbarNavDropdown .nav-link {
+  color: var(--pl-text) !important;
+}
+.navbar .dropdown-menu {
+  background: #182438;
+  border: 1px solid var(--pl-line);
+  border-radius: 12px;
+}
+.navbar .dropdown-menu .dropdown-item {
+  color: var(--pl-text) !important;
+}
+.navbar .dropdown-menu .dropdown-item:hover,
+.navbar .dropdown-menu .dropdown-item:focus {
+  color: #fff !important;
+  background: #2457a6 !important;
+}
