@@ -47,4 +47,23 @@ class StickReturnRepeatabilityAnalyzerTest {
         )
         assertEquals(StickReturnRepeatabilityStatus.REPEATABLE, result.status)
     }
+
+    @Test fun multipleAxesInOneCycleDoNotFakeRepeatedOffset() {
+        val axes = mapOf(
+            "LX" to 4.0, "LY" to 4.0, "RX" to -4.0, "RY" to 0.0
+        ).mapValues { (_, delta) ->
+            StickReturnAxisResult(128.0, 128.0 + delta, delta)
+        }
+        val affected = StickReturnResult(StickReturnStatus.RETURN_OFFSET_DETECTED, 600, 600, axes, "test")
+        val stableAxes = axes.mapValues { (_, axis) ->
+            StickReturnAxisResult(128.0, 128.0, 0.0)
+        }
+        val stable = StickReturnResult(StickReturnStatus.CONSISTENT_RETURN, 600, 600, stableAxes, "test")
+        val result = StickReturnRepeatabilityAnalyzer.analyze(listOf(affected, stable, stable))
+        assertEquals(StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET, result.status)
+        assertEquals(1, result.offsetCycles)
+        assertEquals(1, result.axes.getValue("LX").offsetCycles)
+        assertEquals(1, result.axes.getValue("LY").offsetCycles)
+        assertEquals(1, result.axes.getValue("RX").offsetCycles)
+    }
 }
