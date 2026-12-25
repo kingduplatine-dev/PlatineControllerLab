@@ -203,6 +203,19 @@ class MainActivity : Activity() {
                       } else {
                         result.textContent += '\\nتقييم المدى: بيانات غير كافية بعد.';
                       }
+                      if (data.motionQuality) {
+                        result.textContent += '\\nتحليل تغير القراءات: ' + data.motionQuality.status +
+                          '\\n' + data.motionQuality.explanation;
+                        for (const axis of ['LX','LY','RX','RY']) {
+                          const q = data.motionQuality.axes[axis];
+                          if (q) result.textContent += '\\n' + axis + ' — وسيط التغير: ' +
+                            Number(q.medianStep).toFixed(2) + ' | المئين 95: ' +
+                            Number(q.p95Step).toFixed(2) + ' | قفزات غير معتادة: ' +
+                            q.spikeCount + '/' + q.transitionCount;
+                        }
+                      } else {
+                        result.textContent += '\\nتحليل تغير القراءات: عينات غير كافية.';
+                      }
                       if (data.axes) {
                         for (const axis of ['LX','LY','RX','RY']) {
                           const a = data.axes[axis];
