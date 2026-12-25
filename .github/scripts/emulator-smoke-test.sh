@@ -35,8 +35,11 @@ sleep 20
 size="$(adb shell wm size | awk -F': ' '/Physical size/ {print $2; exit}')"
 width="${size%x*}"; height="${size#*x}"
 test -n "$width" && test -n "$height"
-# The center of its Wait row is approximately 28% across and 55% down.
-adb shell input tap "$((width * 28 / 100))" "$((height * 55 / 100))"
+# The captured 928x1600 screen places the Wait row center at about 50% x 57%.
+adb shell input tap "$((width * 50 / 100))" "$((height * 57 / 100))"
+sleep 2
+# Retry once in case the first tap only focused the system dialog.
+adb shell input tap "$((width * 50 / 100))" "$((height * 57 / 100))"
 sleep 5
 adb logcat -d --pid="$APP_PID" > test-results/logcat-before-ui.txt
 if grep -E 'FATAL EXCEPTION|AndroidRuntime: FATAL|RENDERER_GONE|Uncaught (TypeError|ReferenceError|SyntaxError)' test-results/logcat-before-ui.txt; then
