@@ -40,14 +40,10 @@ fi
 size="$(adb shell wm size | awk -F': ' '/Physical size/ {print $2; exit}')"
 width="${size%x*}"; height="${size#*x}"
 test -n "$width" && test -n "$height"
-# If the emulator shows its own System UI ANR dialog, choose "Wait"
-# first (this point is harmless if that dialog is absent).
-adb shell input tap "$((width * 33 / 100))" "$((height * 47 / 100))"
-sleep 5
-# The welcome modal's confirmation button is near 70% width / 65% height
-# on the 1080x1920 emulator viewport (not the old 82% / 80% position).
-tap_x=$((width * 70 / 100))
-tap_y=$((height * 65 / 100))
+# Tap the actual "Understood" button in the welcome dialog.
+# Its center is approximately 82% across and 74% down in the captured viewport.
+tap_x=$((width * 82 / 100))
+tap_y=$((height * 74 / 100))
 adb shell input tap "$tap_x" "$tap_y"
 sleep 15
 adb exec-out screencap -p > test-results/emulator-home.png
