@@ -478,7 +478,7 @@ class AndroidHidBridge(
                     if (stickDiagnosticActive) {
                         val sample = DualSenseStickSample.fromUsbReport(packet, count)
                         if (sample != null) synchronized(stickSamples) {
-                            if (stickDiagnosticActive && stickSamples.size < 600) stickSamples.addLast(sample)
+                            if (stickDiagnosticActive && stickSamples.size < if (stickMotionDiagnosticActive) 2400 else 600) stickSamples.addLast(sample)
                         }
                     }
                     val reportId = packet[0].toInt() and 0xff
