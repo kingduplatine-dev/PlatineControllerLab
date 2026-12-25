@@ -100,6 +100,16 @@ class StickMotionProfileComparisonAnalyzerTest {
     }
 
     @Test
+    fun rejectsCapturesWithMateriallyDifferentSampleCounts() {
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.compare(
+                profile(sampleCount = 600),
+                profile(sampleCount = 480)
+            )
+        )
+    }
+
+    @Test
     fun rejectsIncompleteDirectionalOrAngularCapture() {
         assertNull(
             StickMotionProfileComparisonAnalyzer.createSnapshot(
