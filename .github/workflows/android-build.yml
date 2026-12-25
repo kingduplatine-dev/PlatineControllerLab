@@ -70,8 +70,10 @@ jobs:
               for label in ["حفظ نسخة الآن", "استعادة النسخة"]:
                   if label not in js:
                       raise SystemExit(f"Missing expected UI label: {label}")
-              if "local-controller" not in js:
-                  raise SystemExit("Fine-tune backup initialization marker missing")
+              if "platine_finetune_backup_v1_" not in js or "getSerialNumber" not in js:
+                  raise SystemExit("Serial-scoped Fine-tune backup implementation missing")
+              if "local-controller" in js:
+                  raise SystemExit("Legacy shared Fine-tune backup identity must not be used")
               vendor = [
                   "assets/www/vendor/bootstrap/bootstrap.min.css",
                   "assets/www/vendor/bootstrap/bootstrap.rtl.min.css",
