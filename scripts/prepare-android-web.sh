@@ -288,9 +288,27 @@ if needle not in s:
 s = s.replace(needle, insert, 1)
 anchor = "  _initEventListeners() {\n"
 methods = """  async _installFineTuneBackup(currentValues) {
-    // This controller wrapper has no getSerialNumber() API; keep one local backup slot.
-    const identity = "local-controller";
-    const key = "platine_finetune_backup_v1_" + identity;
+    // Scope every backup to the actual controller serial; never restore one pad's
+    // calibration into another pad. If serial lookup fails, disable backup actions.
+    let identity = null;
+    try {
+      identity = await this.controller.getSerialNumber();
+    } catch (error) {
+      console.warn("Fine-tune backup unavailable: controller serial could not be read.", error);
+    }
+    if (typeof identity !== "string" || !identity.trim()) {
+      const body = document.querySelector("#finetuneModal .modal-body");
+      if (body && !document.getElementById("platine-finetune-backup")) {
+        const warning = document.createElement("div");
+        warning.id = "platine-finetune-backup";
+        warning.className = "alert alert-warning mt-3";
+        warning.textContent = "لم نتمكن من قراءة الرقم التسلسلي لليد؛ تم تعطيل النسخ والاستعادة لحماية معايرتها.";
+        body.appendChild(warning);
+      }
+      return;
+    }
+    identity = identity.trim();
+    const key = "platine_finetune_backup_v1_" + encodeURIComponent(identity);
     const valid = values => Array.isArray(values) && values.length === 12 && values.every(v => Number.isInteger(v) && v >= 0 && v <= 65535);
     if (!valid(currentValues)) return;
     const readBackup = () => {
