@@ -13,6 +13,7 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -37,6 +38,9 @@ class AndroidHidBridge(
     @Volatile private var lastFeatureRead = "No feature report read yet"
     @Volatile private var lastFeatureWrite = "No feature report sent yet"
     private val featureTrace = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val stickSamples = ArrayDeque<DualSenseStickSample>()
+    @Volatile private var stickDiagnosticActive = false
+    @Volatile private var stickDiagnosticStartedAt = 0L
 
     private fun traceFeature(entry: String) {
         featureTrace.add(entry)
@@ -237,6 +241,57 @@ class AndroidHidBridge(
         return Base64.encodeToString(reportData, Base64.NO_WRAP)
     }
 
+    /**
+     * Starts a read-only five-second capture of raw stick reports.
+     * No calibration or NVS commands are sent by this diagnostic.
+     */
+    @JavascriptInterface
+    fun startStickDiagnostic(): Boolean {
+        synchronized(stickSamples) {
+            stickSamples.clear()
+            stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
+            stickDiagnosticActive = true
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun getStickDiagnostic(): String {
+        val snapshot: List<DualSenseStickSample>
+        val elapsed: Long
+        synchronized(stickSamples) {
+            snapshot = stickSamples.toList()
+            elapsed = SystemClock.elapsedRealtime() - stickDiagnosticStartedAt
+            if (elapsed >= 5_000L) stickDiagnosticActive = false
+        }
+        val advice = StickCalibrationAdvisor.analyze(snapshot)
+        return JSONObject().apply {
+            put("sampleCount", snapshot.size)
+            put("elapsedMs", elapsed)
+            put("complete", elapsed >= 5_000L)
+            put("status", advice?.status?.name ?: StickAdviceStatus.INSUFFICIENT_DATA.name)
+            put("confidence", advice?.confidence ?: 0.0)
+            put("explanation", advice?.explanation ?: "Need at least ${StickCalibrationAdvice.MIN_SAMPLES} valid samples.")
+            if (advice != null) {
+                put("axes", JSONObject().apply {
+                    put("LX", axisJson(advice.leftX))
+                    put("LY", axisJson(advice.leftY))
+                    put("RX", axisJson(advice.rightX))
+                    put("RY", axisJson(advice.rightY))
+                })
+            }
+        }.toString()
+    }
+
+    private fun axisJson(axis: AxisCalibrationEstimate) = JSONObject().apply {
+        put("median", axis.median)
+        put("offset", axis.offsetFromNominal)
+        put("mad", axis.medianAbsoluteDeviation)
+        put("min", axis.min)
+        put("max", axis.max)
+        put("range", axis.range)
+    }
+
     @JavascriptInterface
     fun getFeatureReports(): String = org.json.JSONArray().apply {
         featureReportLengths.toSortedMap().forEach { (id, length) ->
@@ -331,6 +386,12 @@ class AndroidHidBridge(
                 // USB_DEVICE_DETACHED broadcast is the authoritative disconnect signal.
                 if (count < 0) continue
                 if (count > 1) {
+                    if (stickDiagnosticActive) {
+                        val sample = DualSenseStickSample.fromUsbReport(packet, count)
+                        if (sample != null) synchronized(stickSamples) {
+                            if (stickDiagnosticActive && stickSamples.size < 600) stickSamples.addLast(sample)
+                        }
+                    }
                     val reportId = packet[0].toInt() and 0xff
                     val payload = Base64.encodeToString(packet.copyOfRange(1, count), Base64.NO_WRAP)
                     val safe = JSONObject.quote(payload)
