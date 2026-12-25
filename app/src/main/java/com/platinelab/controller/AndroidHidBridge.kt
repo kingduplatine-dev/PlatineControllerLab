@@ -215,14 +215,12 @@ class AndroidHidBridge(
                 lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} rejected: report ID absent from HID descriptor; $selectedInterfaceInfo"
                 return ""
             }
-        // HID report descriptors count report data bytes, but a USB GET_REPORT
-        // response can also carry the report-ID byte at offset 0. WebHID exposes
-        // that byte when the device returns it (the upstream DS5 parser expects it).
-        val buffer = ByteArray(reportLength + 1)
+        val request = HidFeatureTransfer.buildGetReport(reportId, intf.id, reportLength)
+        val buffer = request.data
         val count = synchronized(usbIoLock) {
             conn.controlTransfer(
-                0xA1, 0x01, (0x03 shl 8) or (reportId and 0xff),
-                intf.id, buffer, buffer.size, 1000
+                request.requestType, request.request, request.value,
+                request.index, buffer, buffer.size, 1000
             )
         }
         if (count <= 0) {
@@ -267,17 +265,13 @@ class AndroidHidBridge(
             lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} rejected: payload=${payload.size}, descriptorLength=$reportLength; $selectedInterfaceInfo"
             return false
         }
-        val reportPayload = if (reportLength == payload.size) payload else payload.copyOf(reportLength)
-        // Android UsbDeviceConnection sends the raw USB control data stage. For a numbered
-        // HID report, that data stage starts with the report-ID byte; wValue also identifies
-        // the report type and ID. WebHID callers omit this byte, so add it only at this layer.
-        val report = ByteArray(reportPayload.size + 1)
-        report[0] = (reportId and 0xff).toByte()
-        reportPayload.copyInto(report, destinationOffset = 1)
+        val request = HidFeatureTransfer.buildSetReport(reportId, intf.id, payload, reportLength)
+            ?: return false
+        val report = request.data
         val count = synchronized(usbIoLock) {
             conn.controlTransfer(
-                0x21, 0x09, (0x03 shl 8) or (reportId and 0xff),
-                intf.id, report, report.size, 1000
+                request.requestType, request.request, request.value,
+                request.index, report, report.size, 1000
             )
         }
         val hex = report.take(16).joinToString(" ") { "%02X".format(it) }
