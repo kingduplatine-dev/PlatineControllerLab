@@ -636,23 +636,36 @@ class AndroidHidBridge(
     }
 
 
-    /** Save a completed, quality-gated motion profile baseline for this controller. */
+    /** Save a baseline once; never silently overwrite the reference capture. */
     @JavascriptInterface
-    fun saveStickMotionProfileBaseline(): String {
+    fun saveStickMotionProfileBaseline(): String =
+        persistStickMotionProfileBaseline(overwrite = false)
+
+    /** Explicitly replace an existing baseline after the user chooses to do so. */
+    @JavascriptInterface
+    fun replaceStickMotionProfileBaseline(): String =
+        persistStickMotionProfileBaseline(overwrite = true)
+
+    private fun persistStickMotionProfileBaseline(overwrite: Boolean): String {
         val profile = lastCompletedMotionProfile
             ?: return JSONObject().put("success", false)
                 .put("message", "أكمل اختبار الحركة بجودة وتغطية كافيتين قبل حفظ خط الأساس.").toString()
         val key = controllerBaselineKey()
             ?: return JSONObject().put("success", false)
                 .put("message", "تعذر تحديد هوية اليد بأمان؛ لم يُحفظ خط الأساس.").toString()
+        val preferences = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+        val storageKey = "motion_profile_v1_$key"
+        if (!overwrite && preferences.contains(storageKey)) {
+            return JSONObject().put("success", false)
+                .put("message", "يوجد خط أساس محفوظ لهذه اليد. لم أستبدله؛ استخدم زر الاستبدال فقط إذا أردت إنشاء مرجع جديد.").toString()
+        }
         val payload = motionProfileToJson(profile).apply {
             put("schemaVersion", 2)
             put("savedAtEpochMs", System.currentTimeMillis())
         }.toString()
-        activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
-            .edit().putString("motion_profile_v1_$key", payload).apply()
+        preferences.edit().putString(storageKey, payload).apply()
         return JSONObject().put("success", true)
-            .put("message", "تم حفظ خط أساس المدى والتغطية وتوقيت تقارير USB لهذه اليد.").toString()
+            .put("message", if (overwrite) "تم استبدال خط أساس الحركة لهذه اليد." else "تم حفظ خط أساس المدى والتغطية وتوقيت تقارير USB لهذه اليد.").toString()
     }
 
     /** Compare the last completed sweep with the same controller's saved motion profile. */
