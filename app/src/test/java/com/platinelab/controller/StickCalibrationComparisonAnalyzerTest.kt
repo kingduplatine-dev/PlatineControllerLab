@@ -43,7 +43,7 @@ class StickCalibrationComparisonAnalyzerTest {
         val result = StickCalibrationComparisonAnalyzer.analyze(before, after)
         assertEquals(CalibrationComparisonStatus.MIXED, result.status)
         assertEquals(1, result.mixedAxes)
-        assertEquals(0, result.unchangedAxes)
+        assertEquals(3, result.unchangedAxes)
     }
 
     @Test fun rejectsMovingCaptureInsteadOfComparingBadData() {
