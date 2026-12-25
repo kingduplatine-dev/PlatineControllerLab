@@ -19,6 +19,13 @@ data class AxisTransitionQuality(
     val transitionCount: Int
 )
 
+data class StickSampleTimingQuality(
+    val intervalCount: Int,
+    val medianIntervalMs: Double,
+    val p95IntervalMs: Double,
+    val medianAbsoluteDeviationMs: Double
+)
+
 data class StickMotionQualityAdvice(
     val status: StickTransitionStatus,
     val sampleCount: Int,
@@ -26,6 +33,7 @@ data class StickMotionQualityAdvice(
     val leftY: AxisTransitionQuality,
     val rightX: AxisTransitionQuality,
     val rightY: AxisTransitionQuality,
+    val sampleTiming: StickSampleTimingQuality?,
     val explanation: String
 )
 
@@ -73,7 +81,7 @@ object StickMotionQualityAnalyzer {
                 "More samples are required."
         }
         return StickMotionQualityAdvice(
-            status, samples.size, axes[0], axes[1], axes[2], axes[3], explanation
+            status, samples.size, axes[0], axes[1], axes[2], axes[3], analyzeTiming(samples), explanation
         )
     }
 
@@ -106,4 +114,25 @@ object StickMotionQualityAnalyzer {
         val index = ceil(sorted.size * 0.95).toInt().coerceIn(1, sorted.size) - 1
         return sorted[index]
     }
+    /**
+     * Host-side intervals between received USB reports. These are sampling
+     * intervals, not controller-internal latency or end-to-end game latency.
+     * Missing/non-monotonic timestamps are excluded.
+     */
+    private fun analyzeTiming(samples: List<DualSenseStickSample>): StickSampleTimingQuality? {
+        val intervalsMs = samples.zipWithNext { first, second ->
+            if (first.capturedAtNanos > 0L && second.capturedAtNanos > first.capturedAtNanos) {
+                (second.capturedAtNanos - first.capturedAtNanos) / 1_000_000.0
+            } else null
+        }.filterNotNull().sorted()
+        if (intervalsMs.isEmpty()) return null
+        val center = median(intervalsMs)
+        return StickSampleTimingQuality(
+            intervalCount = intervalsMs.size,
+            medianIntervalMs = center,
+            p95IntervalMs = percentile95(intervalsMs),
+            medianAbsoluteDeviationMs = median(intervalsMs.map { abs(it - center) }.sorted())
+        )
+    }
+
 }
