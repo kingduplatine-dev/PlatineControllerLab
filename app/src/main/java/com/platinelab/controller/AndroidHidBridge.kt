@@ -42,6 +42,8 @@ class AndroidHidBridge(
     @Volatile private var stickDiagnosticActive = false
     @Volatile private var stickMotionDiagnosticActive = false
     @Volatile private var stickDiagnosticStartedAt = 0L
+    private var stickReturnBaseline: List<DualSenseStickSample> = emptyList()
+    @Volatile private var stickReturnPhase = 0
 
     private fun traceFeature(entry: String) {
         featureTrace.add(entry)
@@ -278,6 +280,98 @@ class AndroidHidBridge(
             stickDiagnosticActive = true
         }
         return true
+    }
+
+
+    /** Starts phase one of a read-only return-to-center test (3s baseline). */
+    @JavascriptInterface
+    fun startStickReturnBaseline(): Boolean {
+        if (stickDiagnosticActive || connection == null || activeInterface == null || !polling.get()) return false
+        synchronized(stickSamples) {
+            if (stickDiagnosticActive || connection == null || !polling.get()) return false
+            stickSamples.clear()
+            stickReturnBaseline = emptyList()
+            stickReturnPhase = 1
+            stickMotionDiagnosticActive = false
+            stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
+            stickDiagnosticActive = true
+        }
+        return true
+    }
+
+    /** Poll phase one; once complete, freezes baseline samples for phase two. */
+    @JavascriptInterface
+    fun getStickReturnBaselineStatus(): String {
+        val count: Int
+        val elapsed: Long
+        synchronized(stickSamples) {
+            elapsed = SystemClock.elapsedRealtime() - stickDiagnosticStartedAt
+            if (stickReturnPhase == 1 && elapsed >= 3_000L) {
+                stickReturnBaseline = stickSamples.toList()
+                stickDiagnosticActive = false
+                stickReturnPhase = 2
+            }
+            count = if (stickReturnPhase == 2) stickReturnBaseline.size else stickSamples.size
+        }
+        return JSONObject().apply {
+            put("complete", stickReturnPhase == 2)
+            put("sampleCount", count)
+            put("elapsedMs", elapsed)
+        }.toString()
+    }
+
+    /** Call only after the user has moved the left stick and released it. */
+    @JavascriptInterface
+    fun startStickReturnAfterRelease(): Boolean {
+        if (stickReturnPhase != 2 || stickReturnBaseline.size < StickReturnAnalyzer.MIN_SAMPLES ||
+            connection == null || activeInterface == null || !polling.get()) return false
+        synchronized(stickSamples) {
+            if (stickDiagnosticActive || stickReturnPhase != 2) return false
+            stickSamples.clear()
+            stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
+            stickReturnPhase = 3
+            stickDiagnosticActive = true
+        }
+        return true
+    }
+
+    /** Returns the comparison after a 3s post-release capture. */
+    @JavascriptInterface
+    fun getStickReturnDiagnostic(): String {
+        val returned: List<DualSenseStickSample>
+        val baseline: List<DualSenseStickSample>
+        val elapsed: Long
+        synchronized(stickSamples) {
+            elapsed = SystemClock.elapsedRealtime() - stickDiagnosticStartedAt
+            if (stickReturnPhase == 3 && elapsed >= 3_000L) {
+                stickDiagnosticActive = false
+                stickReturnPhase = 4
+            }
+            baseline = stickReturnBaseline
+            returned = stickSamples.toList()
+        }
+        if (stickReturnPhase != 4) return JSONObject().apply {
+            put("complete", false)
+            put("sampleCount", returned.size)
+            put("elapsedMs", elapsed)
+        }.toString()
+        val result = StickReturnAnalyzer.analyze(baseline, returned)
+        return JSONObject().apply {
+            put("complete", true)
+            put("status", result.status.name)
+            put("baselineSamples", result.sampleCountBaseline)
+            put("returnSamples", result.sampleCountReturn)
+            put("explanation", result.explanation)
+            put("axes", JSONObject().apply {
+                result.axes.forEach { (name, axis) ->
+                    put(name, JSONObject().apply {
+                        put("baselineMedian", axis.baselineMedian)
+                        put("returnMedian", axis.returnMedian)
+                        put("delta", axis.delta)
+                    })
+                }
+            })
+        }.toString()
     }
 
     @JavascriptInterface
