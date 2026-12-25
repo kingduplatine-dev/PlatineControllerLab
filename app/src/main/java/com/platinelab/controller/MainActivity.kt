@@ -318,6 +318,21 @@ class MainActivity : Activity() {
                       } else {
                         result.textContent += '\\nتحليل تغير القراءات: عينات غير كافية.';
                       }
+                      if (data.optimizationAdvice) {
+                        const advice = data.optimizationAdvice;
+                        result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + advice.findingCount + ' ملاحظات';
+                        if (advice.findings && advice.findings.length) {
+                          for (const finding of advice.findings) {
+                            result.textContent += '\\n[' + finding.priority + '] ' + finding.code +
+                              (finding.axes.length ? ' — المحاور: ' + finding.axes.join(', ') : '') +
+                              '\\nالدليل: ' + finding.evidence +
+                              '\\nالخطوة المقترحة: ' + finding.recommendation;
+                          }
+                        } else {
+                          result.textContent += '\\nلم تظهر مشكلة مدعومة بالأدلة في هذا الاختبار.';
+                        }
+                        result.textContent += '\\nلا يغيّر المستشار إعدادات اليد تلقائيًا.';
+                      }
                       if (data.axes) {
                         for (const axis of ['LX','LY','RX','RY']) {
                           const a = data.axes[axis];
