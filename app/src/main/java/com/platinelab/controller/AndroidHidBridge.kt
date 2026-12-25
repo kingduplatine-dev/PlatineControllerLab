@@ -442,8 +442,8 @@ class AndroidHidBridge(
             put("leftStickDirectionSectors", sectors)
             put("leftStickMaxRadius", radial.maxOrNull() ?: 0.0)
             put("rangeAssessment", if (rangeAdvice == null) JSONObject.NULL else JSONObject().apply {
-                put("leftStatus", rangeAdvice.status.name)
-                put("rightStatus", rangeAdvice.status.name)
+                put("leftStatus", rangeAdvice.leftStatus.name)
+                put("rightStatus", rangeAdvice.rightStatus.name)
                 put("explanation", rangeAdvice.explanation)
                 put("axes", JSONObject().apply {
                     put("LX", rangeAxisJson(rangeAdvice.leftX))
