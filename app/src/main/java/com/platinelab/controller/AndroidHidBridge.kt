@@ -45,6 +45,8 @@ class AndroidHidBridge(
     private var stickReturnBaseline: List<DualSenseStickSample> = emptyList()
     @Volatile private var stickReturnPhase = 0
     @Volatile private var lastCompletedCenterAdvice: StickCalibrationAdvice? = null
+    private val completedStickReturnCycles = mutableListOf<StickReturnResult>()
+    @Volatile private var stickReturnResultRecorded = false
     @Volatile private var lastCompletedMotionProfile: StickMotionProfileSnapshot? = null
     @Volatile private var stickMotionCaptureStartedAtEpochMs: Long = 0L
 
@@ -284,7 +286,6 @@ class AndroidHidBridge(
             stickSamples.clear()
             stickReturnBaseline = emptyList()
             stickReturnPhase = 0
-            lastCompletedCenterAdvice = null
             lastCompletedMotionProfile = null
             stickMotionCaptureStartedAtEpochMs = System.currentTimeMillis()
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
@@ -304,7 +305,7 @@ class AndroidHidBridge(
             stickSamples.clear()
             stickReturnBaseline = emptyList()
             stickReturnPhase = 1
-            lastCompletedCenterAdvice = null
+            stickReturnResultRecorded = false
             lastCompletedMotionProfile = null
             stickMotionDiagnosticActive = false
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
@@ -370,6 +371,15 @@ class AndroidHidBridge(
             put("elapsedMs", elapsed)
         }.toString()
         val result = StickReturnAnalyzer.analyze(baseline, returned)
+        synchronized(stickSamples) {
+            if (!stickReturnResultRecorded) {
+                synchronized(completedStickReturnCycles) {
+                    completedStickReturnCycles.add(result)
+                    while (completedStickReturnCycles.size > 12) completedStickReturnCycles.removeAt(0)
+                }
+                stickReturnResultRecorded = true
+            }
+        }
         return JSONObject().apply {
             put("complete", true)
             put("status", result.status.name)
@@ -488,8 +498,16 @@ class AndroidHidBridge(
                     put("RY", transitionQualityJson(motionQuality.rightY))
                 })
             })
+            val returnAdvice = synchronized(completedStickReturnCycles) {
+                if (completedStickReturnCycles.isEmpty()) null
+                else StickReturnRepeatabilityAnalyzer.analyze(completedStickReturnCycles.toList())
+            }
             put("optimizationAdvice", optimizationAdviceJson(
-                StickCalibrationOptimizationAdvisor.analyze(rangeAdvice, angularAdvice, motionQuality)
+                StickCalibrationOptimizationAdvisor.analyze(
+                    rangeAdvice, angularAdvice, motionQuality,
+                    center = lastCompletedCenterAdvice,
+                    returnRepeatability = returnAdvice
+                )
             ))
             put("explanation", when {
                 snapshot.size < 60 -> "عدد العينات قليل؛ تحقق من اتصال USB وكرر الاختبار."
