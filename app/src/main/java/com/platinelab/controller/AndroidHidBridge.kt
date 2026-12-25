@@ -46,6 +46,7 @@ class AndroidHidBridge(
     @Volatile private var stickReturnPhase = 0
     @Volatile private var lastCompletedCenterAdvice: StickCalibrationAdvice? = null
     @Volatile private var lastCompletedMotionProfile: StickMotionProfileSnapshot? = null
+    @Volatile private var stickMotionCaptureStartedAtEpochMs: Long = 0L
 
     private fun traceFeature(entry: String) {
         featureTrace.add(entry)
@@ -285,6 +286,7 @@ class AndroidHidBridge(
             stickReturnPhase = 0
             lastCompletedCenterAdvice = null
             lastCompletedMotionProfile = null
+            stickMotionCaptureStartedAtEpochMs = System.currentTimeMillis()
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = true
             stickDiagnosticActive = true
@@ -442,7 +444,9 @@ class AndroidHidBridge(
         val rangeAdvice = StickSweepRangeAnalyzer.analyze(snapshot)
         val angularAdvice = StickAngularCoverageAnalyzer.analyze(snapshot)
         val motionQuality = StickMotionQualityAnalyzer.analyze(snapshot)
-        val motionProfile = StickMotionProfileComparisonAnalyzer.createSnapshot(rangeAdvice, angularAdvice, motionQuality)
+        val motionProfile = StickMotionProfileComparisonAnalyzer.createSnapshot(
+            rangeAdvice, angularAdvice, motionQuality, stickMotionCaptureStartedAtEpochMs
+        )
         if (elapsed >= 8_000L && motionProfile != null) lastCompletedMotionProfile = motionProfile
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
@@ -642,7 +646,7 @@ class AndroidHidBridge(
             ?: return JSONObject().put("success", false)
                 .put("message", "تعذر تحديد هوية اليد بأمان؛ لم يُحفظ خط الأساس.").toString()
         val payload = motionProfileToJson(profile).apply {
-            put("schemaVersion", 1)
+            put("schemaVersion", 2)
             put("savedAtEpochMs", System.currentTimeMillis())
         }.toString()
         activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
@@ -700,6 +704,7 @@ class AndroidHidBridge(
         put("medianReportIntervalMs", profile.medianReportIntervalMs)
         put("p95ReportIntervalMs", profile.p95ReportIntervalMs)
         put("reportIntervalMadMs", profile.reportIntervalMadMs)
+        put("captureStartedAtEpochMs", profile.captureStartedAtEpochMs)
         put("axes", JSONObject().apply {
             profile.axes.forEach { (name, axis) ->
                 put(name, JSONObject().apply {
@@ -713,7 +718,7 @@ class AndroidHidBridge(
     }
 
     private fun motionProfileFromJson(json: JSONObject): StickMotionProfileSnapshot {
-        require(json.optInt("schemaVersion", 0) == 1) { "Unsupported motion profile schema" }
+        require(json.optInt("schemaVersion", 0) == 2) { "Unsupported motion profile schema" }
         val axesJson = json.getJSONObject("axes")
         val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
             val axis = axesJson.getJSONObject(name)
@@ -731,7 +736,8 @@ class AndroidHidBridge(
             rightCoveragePercent = json.getDouble("rightCoveragePercent"),
             medianReportIntervalMs = json.getDouble("medianReportIntervalMs"),
             p95ReportIntervalMs = json.getDouble("p95ReportIntervalMs"),
-            reportIntervalMadMs = json.getDouble("reportIntervalMadMs")
+            reportIntervalMadMs = json.getDouble("reportIntervalMadMs"),
+            captureStartedAtEpochMs = json.getLong("captureStartedAtEpochMs")
         )
     }
 
