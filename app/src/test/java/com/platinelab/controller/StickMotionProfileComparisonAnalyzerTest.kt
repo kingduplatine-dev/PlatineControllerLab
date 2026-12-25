@@ -103,8 +103,8 @@ class StickMotionProfileComparisonAnalyzerTest {
             missingSectorIndices = if (status == StickAngularCoverageStatus.ANGULAR_GAPS) listOf(1, 3, 5, 7) else emptyList()
         )
 
-    private fun validMotion() = StickMotionQualityAdvice(
-        status = StickTransitionStatus.REGULAR_TRANSITIONS,
+    private fun validMotion(status: StickTransitionStatus = StickTransitionStatus.REGULAR_TRANSITIONS) = StickMotionQualityAdvice(
+        status = status,
         sampleCount = 600,
         leftX = AxisTransitionQuality(1.0, 3.0, 0.5, 0, 0.0, 599),
         leftY = AxisTransitionQuality(1.0, 3.0, 0.5, 0, 0.0, 599),
@@ -119,10 +119,47 @@ class StickMotionProfileComparisonAnalyzerTest {
         val snapshot = StickMotionProfileComparisonAnalyzer.createSnapshot(
             validRange(),
             DualStickAngularCoverageAdvice(validAngular(), validAngular()),
-            validMotion()
+            validMotion(),
+            captureStartedAtEpochMs = 1_000L
         ) ?: throw AssertionError("A complete, quality-gated capture should produce a snapshot")
         assertEquals(600, snapshot.sampleCount)
         assertEquals(100.0, snapshot.leftCoveragePercent, 0.0001)
+    }
+
+    @Test
+    fun rejectsMotionProfilesWithIrregularOrMissingMovement() {
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.createSnapshot(
+                validRange(),
+                DualStickAngularCoverageAdvice(validAngular(), validAngular()),
+                validMotion(StickTransitionStatus.IRREGULAR_TRANSITIONS),
+                captureStartedAtEpochMs = 1_000L
+            )
+        )
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.createSnapshot(
+                validRange(),
+                DualStickAngularCoverageAdvice(validAngular(), validAngular()),
+                validMotion(StickTransitionStatus.NO_SIGNIFICANT_MOVEMENT),
+                captureStartedAtEpochMs = 1_000L
+            )
+        )
+    }
+
+    @Test
+    fun rejectsSnapshotWithoutCaptureTimestampOrImpossibleAxisMetrics() {
+        assertNull(
+            StickMotionProfileComparisonAnalyzer.createSnapshot(
+                validRange(),
+                DualStickAngularCoverageAdvice(validAngular(), validAngular()),
+                validMotion()
+            )
+        )
+        val impossible = profile(
+            lx = StickMotionProfileAxis(140.0, 98.0, 2.0, 198),
+            capturedAt = 2_000L
+        )
+        assertNull(StickMotionProfileComparisonAnalyzer.compare(profile(), impossible))
     }
 
     @Test
