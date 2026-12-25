@@ -488,6 +488,9 @@ class AndroidHidBridge(
                     put("RY", transitionQualityJson(motionQuality.rightY))
                 })
             })
+            put("optimizationAdvice", optimizationAdviceJson(
+                StickCalibrationOptimizationAdvisor.analyze(rangeAdvice, angularAdvice, motionQuality)
+            ))
             put("explanation", when {
                 snapshot.size < 60 -> "عدد العينات قليل؛ تحقق من اتصال USB وكرر الاختبار."
                 activeSamples < 20 -> "لم تُسجل حركة كافية للعصا اليسرى."
@@ -495,6 +498,22 @@ class AndroidHidBridge(
                 else -> "اكتمل القياس. راجع تقييم المدى والتغطية الزاوية لكل عصا أدناه. هذه قراءة تشخيصية وليست تعديلًا للمعايرة."
             })
         }.toString()
+    }
+
+    private fun optimizationAdviceJson(advice: StickOptimizationAdvice) = JSONObject().apply {
+        put("readOnly", advice.readOnly)
+        put("findingCount", advice.findings.size)
+        put("findings", org.json.JSONArray().apply {
+            advice.findings.forEach { finding ->
+                put(JSONObject().apply {
+                    put("code", finding.code)
+                    put("priority", finding.priority.name)
+                    put("axes", org.json.JSONArray(finding.axes))
+                    put("evidence", finding.evidence)
+                    put("recommendation", finding.recommendation)
+                })
+            }
+        })
     }
 
     private fun rangeAxisJson(axis: StickSweepAxisRange) = JSONObject().apply {
