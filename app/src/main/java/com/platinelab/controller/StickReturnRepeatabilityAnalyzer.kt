@@ -19,6 +19,7 @@ data class StickReturnRepeatabilityResult(
     val status: StickReturnRepeatabilityStatus,
     val totalCycles: Int,
     val validCycles: Int,
+    /** Number of valid cycles in which at least one axis exceeded the threshold. */
     val offsetCycles: Int,
     val axes: Map<String, StickReturnAxisRepeatability>,
     val explanation: String
@@ -79,9 +80,9 @@ object StickReturnRepeatabilityAnalyzer {
             StickReturnRepeatabilityStatus.REPEATABLE ->
                 "الرجوع متكرر ضمن حد الاختبار في جميع الدورات الصالحة."
             StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET ->
-                "ظهر اختلاف في بعض الدورات فقط؛ النتيجة متقطعة وتحتاج إعادة اختبار موجّه."
+                "ظهر اختلاف دون تكرار المحور نفسه عبر دورتين مستقلتين؛ النتيجة غير حاسمة وتحتاج إعادة اختبار موجّه."
             StickReturnRepeatabilityStatus.REPEATED_OFFSET ->
-                "ظهر اختلاف الرجوع بشكل متكرر؛ افحص المحور والاتجاه وأعد الاختبار قبل استنتاج وجود عطل."
+                "ظهر اختلاف المحور نفسه في دورتين مستقلتين أو أكثر؛ افحص المحور والاتجاه وأعد الاختبار قبل استنتاج وجود عطل."
             StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES ->
                 "الدورات الصالحة غير كافية."
         }
