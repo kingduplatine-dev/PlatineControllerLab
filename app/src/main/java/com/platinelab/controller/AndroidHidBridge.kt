@@ -606,6 +606,7 @@ class AndroidHidBridge(
             put("improvedAxes", comparison.improvedAxes)
             put("unchangedAxes", comparison.unchangedAxes)
             put("regressedAxes", comparison.regressedAxes)
+            put("mixedAxes", comparison.mixedAxes)
             put("explanation", comparison.explanation)
             put("axes", JSONObject().apply {
                 comparison.axes.forEach { (name, axis) ->
