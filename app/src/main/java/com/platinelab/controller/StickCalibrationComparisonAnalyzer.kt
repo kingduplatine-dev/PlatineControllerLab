@@ -7,7 +7,8 @@ enum class CalibrationComparisonStatus {
     INCOMPARABLE,
     IMPROVED,
     UNCHANGED,
-    REGRESSED
+    REGRESSED,
+    MIXED
 }
 
 data class CalibrationAxisComparison(
@@ -90,14 +91,16 @@ object StickCalibrationComparisonAnalyzer {
             }
         }
         val status = when {
-            improved > regressed -> CalibrationComparisonStatus.IMPROVED
-            regressed > improved -> CalibrationComparisonStatus.REGRESSED
+            improved > 0 && regressed > 0 -> CalibrationComparisonStatus.MIXED
+            improved > 0 -> CalibrationComparisonStatus.IMPROVED
+            regressed > 0 -> CalibrationComparisonStatus.REGRESSED
             else -> CalibrationComparisonStatus.UNCHANGED
         }
         val explanation = when (status) {
             CalibrationComparisonStatus.IMPROVED -> "تحسّن عدد من محاور المركز أو استقرارها مقارنة بخط الأساس."
             CalibrationComparisonStatus.REGRESSED -> "تراجع عدد من محاور المركز أو استقرارها مقارنة بخط الأساس."
-            CalibrationComparisonStatus.UNCHANGED -> "لم يظهر تحسن صافٍ واضح؛ بعض المحاور قد تكون ثابتة أو متعارضة المؤشرات."
+            CalibrationComparisonStatus.UNCHANGED -> "لم يظهر تغير يتجاوز حدود القياس في المحاور المقارنة."
+            CalibrationComparisonStatus.MIXED -> "تحسنت بعض المحاور بينما تراجعت محاور أخرى؛ لا يمكن إعلان تحسن شامل."
             CalibrationComparisonStatus.INCOMPARABLE -> "التسجيلان غير صالحين للمقارنة."
         }
         return StickCalibrationComparison(status, improved, unchanged, regressed, comparisons, explanation)
