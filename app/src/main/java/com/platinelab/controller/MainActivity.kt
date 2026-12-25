@@ -107,9 +107,42 @@ class MainActivity : Activity() {
                 if (panel) { panel.remove(); return; }
                 panel = document.createElement('section');
                 panel.id = 'platine-stick-diagnostic-panel';
-                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اترك العصوين دون لمس لمدة 5 ثوانٍ. هذا الاختبار يقرأ البيانات فقط ولا يغيّر معايرة اليد.</div><button id="platine-stick-start">ابدأ الاختبار</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
+                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><div style="margin-top:8px">اختبار الحركة: حرّك العصا اليسرى ببطء في دائرة كاملة طوال 8 ثوانٍ، ثم كرر لاحقًا لليمنى.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
                 document.body.appendChild(panel);
                 panel.querySelector('#platine-stick-close').onclick = () => panel.remove();
+                panel.querySelector('#platine-stick-motion').onclick = function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  if (!window.AndroidHidBridge || !window.AndroidHidBridge.startStickMotionDiagnostic()) {
+                    result.textContent = 'تعذر بدء الاختبار. تأكد من اتصال اليد عبر USB وفتح الاتصال.';
+                    return;
+                  }
+                  this.disabled = true;
+                  const start = Date.now();
+                  result.textContent = 'حرّك العصا اليسرى ببطء في دائرة كاملة لمدة 8 ثوانٍ...';
+                  const timer = setInterval(function () {
+                    try {
+                      const data = JSON.parse(window.AndroidHidBridge.getStickMotionDiagnostic());
+                      result.textContent = 'العينات: ' + data.sampleCount + '\\nتغطية اتجاهات العصا اليسرى: ' + data.leftStickDirectionSectors + '/8' +
+                        '\\nالعينات أثناء الحركة: ' + data.leftStickActiveSamples + '\\nأقصى نصف قطر: ' + Number(data.leftStickMaxRadius).toFixed(1) +
+                        '\\n' + data.explanation;
+                      if (data.axes) {
+                        for (const axis of ['LX','LY','RX','RY']) {
+                          const a = data.axes[axis];
+                          if (a) result.textContent += '\\n' + axis + ': min=' + a.min + ' max=' + a.max +
+                            ' مدى=' + a.range + ' عدم تماثل=' + Number(a.asymmetryPercent).toFixed(1) + '%';
+                        }
+                      }
+                      if (data.complete || Date.now() - start > 10000) {
+                        clearInterval(timer);
+                        panel.querySelector('#platine-stick-motion').disabled = false;
+                      }
+                    } catch (error) {
+                      clearInterval(timer);
+                      result.textContent = 'خطأ في اختبار الحركة: ' + error.message;
+                      panel.querySelector('#platine-stick-motion').disabled = false;
+                    }
+                  }, 400);
+                };
                 panel.querySelector('#platine-stick-start').onclick = function () {
                   const result = panel.querySelector('#platine-stick-result');
                   if (!window.AndroidHidBridge || !window.AndroidHidBridge.startStickDiagnostic()) {
