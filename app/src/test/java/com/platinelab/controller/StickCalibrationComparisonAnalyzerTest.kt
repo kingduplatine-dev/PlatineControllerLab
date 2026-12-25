@@ -31,6 +31,21 @@ class StickCalibrationComparisonAnalyzerTest {
         assertTrue(result.regressedAxes > 0)
     }
 
+    @Test fun reportsTradeoffWithinSameAxisAsMixedNotUnchanged() {
+        val before = StickCalibrationAdvisor.analyze(
+            List(120) { DualSenseStickSample(136, 127, 128, 127) }
+        )
+        val after = StickCalibrationAdvisor.analyze(
+            List(120) { i ->
+                DualSenseStickSample(if (i % 2 == 0) 128 else 130, 127, 128, 127)
+            }
+        )
+        val result = StickCalibrationComparisonAnalyzer.analyze(before, after)
+        assertEquals(CalibrationComparisonStatus.MIXED, result.status)
+        assertEquals(1, result.mixedAxes)
+        assertEquals(0, result.unchangedAxes)
+    }
+
     @Test fun rejectsMovingCaptureInsteadOfComparingBadData() {
         val moving = List(120) { i ->
             DualSenseStickSample(if (i == 0) 80 else 128, 127, 128, 127)
