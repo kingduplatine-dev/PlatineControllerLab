@@ -30,6 +30,8 @@ jobs:
         run: bash scripts/prepare-android-web.sh
 
       - name: Run Virtual DualSense protocol and calibration tests
+        env:
+          UPSTREAM_DS5_CONTROLLER: ${{ runner.temp }}/dualshock-tools/js/controllers/ds5-controller.js
         run: node --test tests/virtual-dualsense.test.mjs
 
       - uses: actions/setup-java@v4
