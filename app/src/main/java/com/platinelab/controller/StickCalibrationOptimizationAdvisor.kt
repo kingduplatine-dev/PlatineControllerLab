@@ -1,0 +1,56 @@
+package com.platinelab.controller
+
+import kotlin.math.abs
+
+enum class StickOptimizationPriority { INFO, REVIEW, ACTION }
+data class StickOptimizationFinding(val code: String, val priority: StickOptimizationPriority, val axes: List<String>, val evidence: String, val recommendation: String)
+data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>, val readOnly: Boolean = true)
+
+/** Evidence-based read-only guidance. No score and no controller writes. */
+object StickCalibrationOptimizationAdvisor {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null): StickOptimizationAdvice {
+        val findings = mutableListOf<StickOptimizationFinding>()
+        if (center != null) when (center.status) {
+            StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
+                val axes = listOf("LX" to center.leftX, "LY" to center.leftY, "RX" to center.rightX, "RY" to center.rightY)
+                    .filter { abs(it.second.offsetFromNominal) >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }.map { it.first }
+                findings += StickOptimizationFinding("CENTER_OFFSET", if (center.centerCorrectionSuggested) StickOptimizationPriority.ACTION else StickOptimizationPriority.REVIEW, axes,
+                    "عينات=" + center.sampleCount + "؛ الثقة=" + center.confidence + "؛ المحاور=" + axes.joinToString(),
+                    if (center.centerCorrectionSuggested) "يمكن التفكير في معايرة المركز المدعومة ثم إعادة اختبار الثبات." else "أعد اختبار الثبات قبل أي تغيير؛ الثقة غير كافية.")
+            }
+            StickAdviceStatus.MOVEMENT_DETECTED, StickAdviceStatus.EXCESSIVE_NOISE, StickAdviceStatus.INSUFFICIENT_DATA ->
+                findings += StickOptimizationFinding("CENTER_CAPTURE_NOT_TRUSTWORTHY", StickOptimizationPriority.REVIEW, emptyList(), center.explanation, "أعد اختبار الثبات واترك العصوين دون لمس.")
+            StickAdviceStatus.CENTERED -> Unit
+        }
+        if (range != null) {
+            for ((name, status, axes) in listOf(Triple("left", range.leftStatus, listOf("LX", "LY")), Triple("right", range.rightStatus, listOf("RX", "RY")))) {
+                if (status == StickSweepStatus.INCOMPLETE_SWEEP) findings += StickOptimizationFinding("INCOMPLETE_RANGE_CAPTURE", StickOptimizationPriority.REVIEW, axes,
+                    name + " stick did not reach minimum directional travel.", "أعد المسح بحركة دائرية كاملة؛ المسح الناقص لا يثبت وجود عطل.")
+                if (status == StickSweepStatus.ASYMMETRIC_SWEEP) {
+                    val affected = axes.filter { axis -> when (axis) { "LX" -> range.leftX.imbalanceRatio; "LY" -> range.leftY.imbalanceRatio; "RX" -> range.rightX.imbalanceRatio; else -> range.rightY.imbalanceRatio } > StickSweepRangeAnalyzer.MAX_IMBALANCE_RATIO }
+                    findings += StickOptimizationFinding("DIRECTIONAL_RANGE_IMBALANCE", StickOptimizationPriority.REVIEW, affected, "اختلاف المدى الاتجاهي في " + affected.joinToString(),
+                        "كرر المسح للتأكد؛ إذا تكرر في مسح كامل افحص العصا قبل تغيير قيم المعايرة.")
+                }
+            }
+        }
+        if (angular != null) for ((name, coverage, axes) in listOf(Triple("left", angular.left, listOf("LX", "LY")), Triple("right", angular.right, listOf("RX", "RY")))) {
+            if (coverage.status == StickAngularCoverageStatus.ANGULAR_GAPS || coverage.status == StickAngularCoverageStatus.INCOMPLETE_ANGULAR_COVERAGE || coverage.status == StickAngularCoverageStatus.CENTER_ONLY || coverage.status == StickAngularCoverageStatus.INSUFFICIENT_DATA)
+                findings += StickOptimizationFinding("ANGULAR_COVERAGE_GAPS", StickOptimizationPriority.REVIEW, axes,
+                    name + " coverage=" + coverage.coveredSectorCount + "/" + coverage.sectorCount + "; missing=" + coverage.missingSectorIndices.joinToString(),
+                    "أعد المسح وغطِّ الدائرة كاملة، خصوصًا القطاعات الناقصة.")
+        }
+        if (motion?.status == StickTransitionStatus.IRREGULAR_TRANSITIONS) {
+            val axes = listOf("LX" to motion.leftX, "LY" to motion.leftY, "RX" to motion.rightX, "RY" to motion.rightY)
+                .filter { it.second.spikeCount >= 3 && it.second.spikeRatio >= 0.02 }.map { it.first }
+            findings += StickOptimizationFinding("MOTION_TRANSITION_OUTLIERS", StickOptimizationPriority.REVIEW, axes,
+                "قفزات متكررة في المحاور: " + axes.joinToString(),
+                "أعد الاختبار بوتيرة ثابتة؛ الحركة السريعة المقصودة قد تنتج قفزات ولا تثبت وحدها وجود خلل.")
+        }
+        motion?.sampleTiming?.takeIf { it.intervalCount >= StickMotionProfileComparisonAnalyzer.MIN_TIMING_INTERVALS }?.let { t ->
+            findings += StickOptimizationFinding("USB_REPORT_TIMING_CONTEXT", StickOptimizationPriority.INFO, emptyList(),
+                "median=" + t.medianIntervalMs + "ms; p95=" + t.p95IntervalMs + "ms; MAD=" + t.medianAbsoluteDeviationMs + "ms; intervals=" + t.intervalCount,
+                "هذه فواصل وصول تقارير USB إلى الهاتف فقط؛ لا تقيس زمن استجابة اليد الداخلي أو تأخر اللعبة.")
+        }
+        return StickOptimizationAdvice(findings)
+    }
+}
