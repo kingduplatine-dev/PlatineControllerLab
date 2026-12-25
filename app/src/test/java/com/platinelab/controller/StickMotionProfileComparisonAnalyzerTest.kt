@@ -1,9 +1,8 @@
 package com.platinelab.controller
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
 
 class StickMotionProfileComparisonAnalyzerTest {
     private fun profile(
@@ -93,10 +92,9 @@ class StickMotionProfileComparisonAnalyzerTest {
             validRange(),
             DualStickAngularCoverageAdvice(validAngular(), validAngular()),
             validMotion()
-        )
-        assertNotNull(snapshot)
+        ) ?: throw AssertionError("A complete, quality-gated capture should produce a snapshot")
         assertEquals(600, snapshot.sampleCount)
-        assertEquals(100.0, snapshot.leftCoveragePercent)
+        assertEquals(100.0, snapshot.leftCoveragePercent, 0.0001)
     }
 
     @Test
