@@ -433,6 +433,7 @@ class AndroidHidBridge(
         }.toSet().size
         val rangeAdvice = StickSweepRangeAnalyzer.analyze(snapshot)
         val angularAdvice = StickAngularCoverageAnalyzer.analyze(snapshot)
+        val motionQuality = StickMotionQualityAnalyzer.analyze(snapshot)
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
             put("elapsedMs", elapsed)
@@ -455,6 +456,17 @@ class AndroidHidBridge(
             put("angularCoverage", if (angularAdvice == null) JSONObject.NULL else JSONObject().apply {
                 put("left", angularCoverageJson(angularAdvice.left))
                 put("right", angularCoverageJson(angularAdvice.right))
+            })
+            put("motionQuality", if (motionQuality == null) JSONObject.NULL else JSONObject().apply {
+                put("status", motionQuality.status.name)
+                put("sampleCount", motionQuality.sampleCount)
+                put("explanation", motionQuality.explanation)
+                put("axes", JSONObject().apply {
+                    put("LX", transitionQualityJson(motionQuality.leftX))
+                    put("LY", transitionQualityJson(motionQuality.leftY))
+                    put("RX", transitionQualityJson(motionQuality.rightX))
+                    put("RY", transitionQualityJson(motionQuality.rightY))
+                })
             })
             put("explanation", when {
                 snapshot.size < 60 -> "عدد العينات قليل؛ تحقق من اتصال USB وكرر الاختبار."
@@ -485,6 +497,15 @@ class AndroidHidBridge(
         put("coveragePercent", coverage.coverageRatio * 100.0)
         put("sectorSamples", org.json.JSONArray().apply { coverage.sectorSamples.forEach { put(it) } })
         put("missingSectors", org.json.JSONArray().apply { coverage.missingSectorIndices.forEach { put(it) } })
+    }
+
+    private fun transitionQualityJson(axis: AxisTransitionQuality) = JSONObject().apply {
+        put("medianStep", axis.medianStep)
+        put("p95Step", axis.p95Step)
+        put("medianAbsoluteDeviation", axis.medianAbsoluteDeviation)
+        put("spikeCount", axis.spikeCount)
+        put("spikeRatio", axis.spikeRatio)
+        put("transitionCount", axis.transitionCount)
     }
 
     @JavascriptInterface
