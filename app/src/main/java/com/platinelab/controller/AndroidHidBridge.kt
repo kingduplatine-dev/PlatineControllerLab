@@ -47,6 +47,8 @@ class AndroidHidBridge(
     @Volatile private var lastCompletedCenterAdvice: StickCalibrationAdvice? = null
     private val completedStickReturnCycles = mutableListOf<StickReturnResult>()
     @Volatile private var stickReturnResultRecorded = false
+    @Volatile private var completedStickReturnControllerKey: String? = null
+    @Volatile private var lastCompletedCenterControllerKey: String? = null
     @Volatile private var lastCompletedMotionProfile: StickMotionProfileSnapshot? = null
     @Volatile private var stickMotionCaptureStartedAtEpochMs: Long = 0L
 
@@ -373,7 +375,12 @@ class AndroidHidBridge(
         val result = StickReturnAnalyzer.analyze(baseline, returned)
         synchronized(stickSamples) {
             if (!stickReturnResultRecorded) {
-                synchronized(completedStickReturnCycles) {
+                val controllerKey = controllerBaselineKey()
+                if (controllerKey != null) synchronized(completedStickReturnCycles) {
+                    if (completedStickReturnControllerKey != controllerKey) {
+                        completedStickReturnCycles.clear()
+                        completedStickReturnControllerKey = controllerKey
+                    }
                     completedStickReturnCycles.add(result)
                     while (completedStickReturnCycles.size > 12) completedStickReturnCycles.removeAt(0)
                 }
@@ -498,14 +505,19 @@ class AndroidHidBridge(
                     put("RY", transitionQualityJson(motionQuality.rightY))
                 })
             })
+            val currentControllerKey = controllerBaselineKey()
             val returnAdvice = synchronized(completedStickReturnCycles) {
-                if (completedStickReturnCycles.isEmpty()) null
+                if (currentControllerKey == null || completedStickReturnControllerKey != currentControllerKey ||
+                    completedStickReturnCycles.isEmpty()) null
                 else StickReturnRepeatabilityAnalyzer.analyze(completedStickReturnCycles.toList())
+            }
+            val centerAdvice = lastCompletedCenterAdvice.takeIf {
+                currentControllerKey != null && lastCompletedCenterControllerKey == currentControllerKey
             }
             put("optimizationAdvice", optimizationAdviceJson(
                 StickCalibrationOptimizationAdvisor.analyze(
                     rangeAdvice, angularAdvice, motionQuality,
-                    center = lastCompletedCenterAdvice,
+                    center = centerAdvice,
                     returnRepeatability = returnAdvice
                 )
             ))
@@ -577,7 +589,10 @@ class AndroidHidBridge(
             if (elapsed >= captureDurationMs) stickDiagnosticActive = false
         }
         val advice = StickCalibrationAdvisor.analyze(snapshot)
-        if (elapsed >= 5_000L && advice != null) lastCompletedCenterAdvice = advice
+        if (elapsed >= 5_000L && advice != null) {
+            lastCompletedCenterAdvice = advice
+            lastCompletedCenterControllerKey = controllerBaselineKey()
+        }
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
             put("elapsedMs", elapsed)
