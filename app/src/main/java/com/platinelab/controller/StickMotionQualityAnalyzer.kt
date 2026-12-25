@@ -39,7 +39,6 @@ data class StickMotionQualityAdvice(
  */
 object StickMotionQualityAnalyzer {
     const val MIN_SAMPLES = 60
-    private const val MIN_TOTAL_TRAVEL = 24
     private const val MIN_SPIKES_FOR_WARNING = 3
     private const val MIN_SPIKE_RATIO = 0.02
     private const val ABSOLUTE_SPIKE_FLOOR = 8.0
@@ -86,7 +85,6 @@ object StickMotionQualityAnalyzer {
         val mad = median(deviations)
         val threshold = maxOf(ABSOLUTE_SPIKE_FLOOR, median + 6.0 * mad)
         val spikes = steps.count { it > threshold }
-        val travel = values.zipWithNext().sumOf { (a, b) -> abs(b - a) }
         return AxisTransitionQuality(
             medianStep = median,
             p95Step = percentile95(steps),
