@@ -39,7 +39,7 @@ class AndroidHidBridge(
     @Volatile private var lastFeatureWrite = "No feature report sent yet"
     private val featureTrace = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val stickSamples = ArrayDeque<DualSenseStickSample>()
-    @Volatile private var stickDiagnosticActive = false
+    @Volatile private var stickDiagnosticActive = false\n    @Volatile private var stickMotionDiagnosticActive = false
     @Volatile private var stickDiagnosticStartedAt = 0L
 
     private fun traceFeature(entry: String) {
@@ -259,6 +259,91 @@ class AndroidHidBridge(
         return true
     }
 
+    /**
+     * Starts an eight-second guided motion capture. This is read-only and
+     * records ordinary USB input reports only.
+     */
+    @JavascriptInterface
+    fun startStickMotionDiagnostic(): Boolean {
+        if (connection == null || activeInterface == null || !polling.get()) return false
+        synchronized(stickSamples) {
+            if (connection == null || activeInterface == null || !polling.get()) return false
+            stickSamples.clear()
+            stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
+            stickMotionDiagnosticActive = true
+            stickDiagnosticActive = true
+        }
+        return true
+    }
+
+    @JavascriptInterface
+    fun getStickMotionDiagnostic(): String {
+        val snapshot: List<DualSenseStickSample>
+        val elapsed: Long
+        synchronized(stickSamples) {
+            snapshot = stickSamples.toList()
+            elapsed = SystemClock.elapsedRealtime() - stickDiagnosticStartedAt
+            if (elapsed >= 8_000L) {
+                stickDiagnosticActive = false
+                stickMotionDiagnosticActive = false
+            }
+        }
+        val axes = listOf(
+            "LX" to snapshot.map { it.leftX },
+            "LY" to snapshot.map { it.leftY },
+            "RX" to snapshot.map { it.rightX },
+            "RY" to snapshot.map { it.rightY }
+        )
+        val axisJson = JSONObject()
+        axes.forEach { (name, values) ->
+            if (values.isNotEmpty()) {
+                val low = values.minOrNull() ?: 0
+                val high = values.maxOrNull() ?: 0
+                val negativeTravel = (127.5 - low).coerceAtLeast(0.0)
+                val positiveTravel = (high - 127.5).coerceAtLeast(0.0)
+                val total = negativeTravel + positiveTravel
+                axisJson.put(name, JSONObject().apply {
+                    put("min", low)
+                    put("max", high)
+                    put("range", high - low)
+                    put("negativeTravel", negativeTravel)
+                    put("positiveTravel", positiveTravel)
+                    put("asymmetryPercent", if (total > 0.0) (kotlin.math.abs(positiveTravel - negativeTravel) / total) * 100.0 else 0.0)
+                })
+            }
+        }
+        val radial = snapshot.map { sample ->
+            val dx = sample.leftX - 127.5
+            val dy = sample.leftY - 127.5
+            kotlin.math.sqrt(dx * dx + dy * dy)
+        }
+        val activeSamples = radial.count { it >= 16.0 }
+        val sectors = snapshot.mapNotNull { sample ->
+            val dx = sample.leftX - 127.5
+            val dy = sample.leftY - 127.5
+            if (kotlin.math.sqrt(dx * dx + dy * dy) < 16.0) null
+            else {
+                val angle = (kotlin.math.atan2(dy, dx) + 2.0 * Math.PI) % (2.0 * Math.PI)
+                (angle / (Math.PI / 4.0)).toInt().coerceIn(0, 7)
+            }
+        }.toSet().size
+        return JSONObject().apply {
+            put("sampleCount", snapshot.size)
+            put("elapsedMs", elapsed)
+            put("complete", elapsed >= 8_000L)
+            put("axes", axisJson)
+            put("leftStickActiveSamples", activeSamples)
+            put("leftStickDirectionSectors", sectors)
+            put("leftStickMaxRadius", radial.maxOrNull() ?: 0.0)
+            put("explanation", when {
+                snapshot.size < 60 -> "عدد العينات قليل؛ تحقق من اتصال USB وكرر الاختبار."
+                activeSamples < 20 -> "لم تُسجل حركة كافية للعصا اليسرى."
+                sectors < 6 -> "الحركة لم تغطِّ اتجاهات كافية؛ أعد الاختبار بحركة دائرية كاملة."
+                else -> "اكتمل قياس مدى الحركة والتوازن التقريبي بين الاتجاهات. هذه قراءة تشخيصية وليست تعديلًا للمعايرة."
+            })
+        }.toString()
+    }
+
     @JavascriptInterface
     fun getStickDiagnostic(): String {
         val snapshot: List<DualSenseStickSample>
@@ -266,7 +351,7 @@ class AndroidHidBridge(
         synchronized(stickSamples) {
             snapshot = stickSamples.toList()
             elapsed = SystemClock.elapsedRealtime() - stickDiagnosticStartedAt
-            if (elapsed >= 5_000L) stickDiagnosticActive = false
+            if (elapsed >= if (stickMotionDiagnosticActive) 8_000L else 5_000L) stickDiagnosticActive = false
         }
         val advice = StickCalibrationAdvisor.analyze(snapshot)
         return JSONObject().apply {
