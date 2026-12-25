@@ -12,7 +12,9 @@ enum class StickReturnRepeatabilityStatus {
 data class StickReturnAxisRepeatability(
     val meanDelta: Double,
     val maxAbsoluteDelta: Double,
-    val offsetCycles: Int
+    val offsetCycles: Int,
+    val positiveOffsetCycles: Int,
+    val negativeOffsetCycles: Int
 )
 
 data class StickReturnRepeatabilityResult(
@@ -53,7 +55,9 @@ object StickReturnRepeatabilityAnalyzer {
             axis to StickReturnAxisRepeatability(
                 meanDelta = deltas.average(),
                 maxAbsoluteDelta = deltas.maxOf { abs(it) },
-                offsetCycles = deltas.count { abs(it) >= OFFSET_THRESHOLD }
+                offsetCycles = deltas.count { abs(it) >= OFFSET_THRESHOLD },
+                positiveOffsetCycles = deltas.count { it >= OFFSET_THRESHOLD },
+                negativeOffsetCycles = deltas.count { it <= -OFFSET_THRESHOLD }
             )
         }.toMap()
 
@@ -70,7 +74,11 @@ object StickReturnRepeatabilityAnalyzer {
         val affectedCycles = valid.count { cycle ->
             axisNames.any { axis -> abs(cycle.axes.getValue(axis).delta) >= OFFSET_THRESHOLD }
         }
-        val repeatedOnSameAxis = axisResults.values.any { it.offsetCycles >= 2 }
+        // A repeat must have the same direction on the same axis. Opposite
+        // signed offsets can cancel in the mean and are not a stable bias.
+        val repeatedOnSameAxis = axisResults.values.any {
+            maxOf(it.positiveOffsetCycles, it.negativeOffsetCycles) >= 2
+        }
         val status = when {
             affectedCycles == 0 -> StickReturnRepeatabilityStatus.REPEATABLE
             repeatedOnSameAxis -> StickReturnRepeatabilityStatus.REPEATED_OFFSET
