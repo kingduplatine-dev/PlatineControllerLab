@@ -40,4 +40,17 @@ class HidFeatureTransferTest {
         assertEquals(3, transfer.index)
         assertEquals(64, transfer.data.size)
     }
+    @Test
+    fun setReportAcceptsCompleteLengthWithOrWithoutReportIdByte() {
+        assertEquals(true, HidFeatureTransfer.isSetReportSuccess(63, 63))
+        assertEquals(true, HidFeatureTransfer.isSetReportSuccess(64, 63))
+    }
+
+    @Test
+    fun setReportRejectsShortOrFailedTransfers() {
+        assertEquals(false, HidFeatureTransfer.isSetReportSuccess(62, 63))
+        assertEquals(false, HidFeatureTransfer.isSetReportSuccess(0, 63))
+        assertEquals(false, HidFeatureTransfer.isSetReportSuccess(-1, 63))
+    }
+
 }
