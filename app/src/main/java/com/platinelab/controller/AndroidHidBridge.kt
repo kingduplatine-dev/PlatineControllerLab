@@ -461,6 +461,12 @@ class AndroidHidBridge(
                 put("status", motionQuality.status.name)
                 put("sampleCount", motionQuality.sampleCount)
                 put("explanation", motionQuality.explanation)
+                put("sampleTiming", motionQuality.sampleTiming?.let { timing -> JSONObject().apply {
+                    put("intervalCount", timing.intervalCount)
+                    put("medianIntervalMs", timing.medianIntervalMs)
+                    put("p95IntervalMs", timing.p95IntervalMs)
+                    put("medianAbsoluteDeviationMs", timing.medianAbsoluteDeviationMs)
+                } } ?: JSONObject.NULL)
                 put("axes", JSONObject().apply {
                     put("LX", transitionQualityJson(motionQuality.leftX))
                     put("LY", transitionQualityJson(motionQuality.leftY))
@@ -642,7 +648,7 @@ class AndroidHidBridge(
                 if (count < 0) continue
                 if (count > 1) {
                     if (stickDiagnosticActive) {
-                        val sample = DualSenseStickSample.fromUsbReport(packet, count)
+                        val sample = DualSenseStickSample.fromUsbReport(packet, count, SystemClock.elapsedRealtimeNanos())
                         if (sample != null) synchronized(stickSamples) {
                             if (stickDiagnosticActive && stickSamples.size < if (stickMotionDiagnosticActive) 2400 else 600) stickSamples.addLast(sample)
                         }
