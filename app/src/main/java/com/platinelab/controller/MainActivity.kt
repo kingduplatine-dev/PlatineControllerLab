@@ -107,9 +107,68 @@ class MainActivity : Activity() {
                 if (panel) { panel.remove(); return; }
                 panel = document.createElement('section');
                 panel.id = 'platine-stick-diagnostic-panel';
-                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): حرّك العصا اليسرى ببطء في دائرة كاملة طوال مدة الاختبار.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
+                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): حرّك العصا اليسرى ببطء في دائرة كاملة طوال مدة الاختبار.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
                 document.body.appendChild(panel);
                 panel.querySelector('#platine-stick-close').onclick = () => panel.remove();
+
+                panel.querySelector('#platine-stick-return-start').onclick = function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  if (!window.AndroidHidBridge || !window.AndroidHidBridge.startStickReturnBaseline()) {
+                    result.textContent = 'تعذر بدء اختبار الرجوع. تأكد من اتصال اليد وعدم تشغيل اختبار آخر.';
+                    return;
+                  }
+                  this.disabled = true;
+                  result.textContent = 'المرحلة 1/2: اترك العصوين دون لمس لمدة 3 ثوانٍ لتسجيل خط الأساس...';
+                  const timer = setInterval(function () {
+                    try {
+                      const data = JSON.parse(window.AndroidHidBridge.getStickReturnBaselineStatus());
+                      result.textContent = 'تسجيل خط الأساس... العينات: ' + data.sampleCount;
+                      if (data.complete) {
+                        clearInterval(timer);
+                        result.textContent = 'تم تسجيل خط الأساس (' + data.sampleCount + ' عينة). الآن حرّك العصا اليسرى إلى أحد الاتجاهات ثم اتركها تعود تمامًا إلى المنتصف. بعد تركها اضغط «سجّل الرجوع بعد الحركة».';
+                        panel.querySelector('#platine-stick-return-finish').disabled = false;
+                        panel.querySelector('#platine-stick-return-start').disabled = false;
+                      }
+                    } catch (error) {
+                      clearInterval(timer);
+                      result.textContent = 'خطأ في خط الأساس: ' + error.message;
+                      panel.querySelector('#platine-stick-return-start').disabled = false;
+                    }
+                  }, 300);
+                };
+                panel.querySelector('#platine-stick-return-finish').onclick = function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  if (!window.AndroidHidBridge || !window.AndroidHidBridge.startStickReturnAfterRelease()) {
+                    result.textContent = 'تعذر تسجيل الرجوع. أعد تسجيل خط الأساس أولاً.';
+                    return;
+                  }
+                  this.disabled = true;
+                  result.textContent = 'المرحلة 2/2: اترك العصوين دون لمس 3 ثوانٍ لقياس المركز بعد الرجوع...';
+                  const timer = setInterval(function () {
+                    try {
+                      const data = JSON.parse(window.AndroidHidBridge.getStickReturnDiagnostic());
+                      result.textContent = 'قياس ما بعد الرجوع... العينات: ' + data.sampleCount;
+                      if (data.complete) {
+                        clearInterval(timer);
+                        result.textContent = 'نتيجة اختبار الرجوع: ' + data.status + '\\nالعينات قبل الحركة: ' + data.baselineSamples +
+                          '\\nالعينات بعد الرجوع: ' + data.returnSamples + '\\n' + data.explanation;
+                        if (data.axes) {
+                          for (const axis of ['LX','LY','RX','RY']) {
+                            const a = data.axes[axis];
+                            if (a) result.textContent += '\\n' + axis + ': قبل=' + a.baselineMedian.toFixed(2) +
+                              ' بعد=' + a.returnMedian.toFixed(2) + ' الفرق=' + a.delta.toFixed(2);
+                          }
+                        }
+                        panel.querySelector('#platine-stick-return-start').disabled = false;
+                      }
+                    } catch (error) {
+                      clearInterval(timer);
+                      result.textContent = 'خطأ في قياس الرجوع: ' + error.message;
+                      panel.querySelector('#platine-stick-return-start').disabled = false;
+                    }
+                  }, 300);
+                };
+
                 panel.querySelector('#platine-stick-motion').onclick = function () {
                   const result = panel.querySelector('#platine-stick-result');
                   if (!window.AndroidHidBridge || !window.AndroidHidBridge.startStickMotionDiagnostic()) {
