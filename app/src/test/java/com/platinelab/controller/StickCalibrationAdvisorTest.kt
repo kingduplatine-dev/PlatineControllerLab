@@ -29,6 +29,24 @@ class StickCalibrationAdvisorTest {
         assertTrue(result.centerCorrectionSuggested)
     }
 
+    @Test fun weakCaptureDoesNotRecommendCenterCalibration() {
+        val data = List(30) { DualSenseStickSample(140, 127, 128, 127) }
+        val result = StickCalibrationAdvisor.analyze(data)
+        assertNotNull(result)
+        assertEquals(StickAdviceStatus.POSSIBLE_CENTER_OFFSET, result!!.status)
+        assertTrue(result.confidence < StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE)
+        assertTrue(!result.centerCorrectionSuggested)
+        assertTrue(result.explanation.contains("confidence is too low"))
+    }
+
+    @Test fun strongStableCaptureCanRecommendSupportedCenterCalibration() {
+        val data = List(120) { DualSenseStickSample(140, 127, 128, 127) }
+        val result = StickCalibrationAdvisor.analyze(data)
+        assertNotNull(result)
+        assertTrue(result!!.centerCorrectionSuggested)
+        assertTrue(result.confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE)
+    }
+
     @Test fun rawMedian127HasOffsetMinusHalfNotMinusTenPointFive() {
         val data = List(120) { DualSenseStickSample(131, 129, 130, 127) }
         val result = StickCalibrationAdvisor.analyze(data)
