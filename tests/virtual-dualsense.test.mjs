@@ -78,7 +78,7 @@ export class VirtualDualSense {
     }
     if (command === 12 && subcommand === 1) {
       if (this.nvsLocked) throw new Error("NVS is locked");
-      if (p.length !== 14) throw new Error("Fine-tune write must contain 12 values");
+      if (p.length !== 26) throw new Error("Fine-tune write must contain 12 little-endian 16-bit values");
       this.finetune = Array.from({ length: 12 }, (_, i) => p[2 + i * 2] | (p[3 + i * 2] << 8));
       this.pendingChanges = true;
       this.queue(0x81, [0x81, 12, 1, 0]);
