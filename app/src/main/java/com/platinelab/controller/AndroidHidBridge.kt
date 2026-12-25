@@ -671,9 +671,13 @@ class AndroidHidBridge(
         val before = runCatching { motionProfileFromJson(JSONObject(saved)) }.getOrNull()
             ?: return JSONObject().put("success", false)
                 .put("message", "تعذر قراءة خط أساس الحركة المحفوظ. أعد تسجيله.").toString()
+        if (current.captureStartedAtEpochMs <= before.captureStartedAtEpochMs) {
+            return JSONObject().put("success", false)
+                .put("message", "هذا هو اختبار خط الأساس نفسه. أعد اختبار الحركة بعد المعايرة ثم قارن.").toString()
+        }
         val comparison = StickMotionProfileComparisonAnalyzer.compare(before, current)
             ?: return JSONObject().put("success", false)
-                .put("message", "التسجيلان غير قابلين للمقارنة؛ أعد اختبار الحركة بنفس الشروط.").toString()
+                .put("message", "التسجيلان غير قابلين للمقارنة؛ أعد اختبار العصوين بنفس الشروط وعدد عينات متقارب.").toString()
         return JSONObject().apply {
             put("success", true)
             put("beforeSamples", before.sampleCount)
