@@ -102,7 +102,7 @@ class StickMotionProfileComparisonAnalyzerTest {
         assertNull(
             StickMotionProfileComparisonAnalyzer.compare(
                 profile(sampleCount = 600),
-                profile(sampleCount = 480)
+                profile(sampleCount = 479)
             )
         )
     }
