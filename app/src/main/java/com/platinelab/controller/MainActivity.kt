@@ -52,6 +52,7 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     Log.i("PlatineWebView", "PAGE_FINISHED url=$url title=${view.title}")
+                    installStickDiagnostics(view)
                     super.onPageFinished(view, url)
                 }
 
@@ -84,6 +85,65 @@ class MainActivity : Activity() {
         setContentView(webView)
         Log.i("PlatineWebView", "LOADING_LOCAL_PAGE")
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+    }
+
+    /**
+     * Adds a small read-only diagnostics entry point. It never sends calibration
+     * or NVS commands; it only captures raw USB input reports for five seconds.
+     */
+    private fun installStickDiagnostics(target: WebView) {
+        val script = """
+            (function () {
+              if (document.getElementById('platine-stick-diagnostic-entry')) return;
+              const style = document.createElement('style');
+              style.textContent = '#platine-stick-diagnostic-entry{position:fixed;right:12px;bottom:14px;z-index:2147483000;border:0;border-radius:22px;padding:11px 15px;background:#2463eb;color:white;font-weight:700;box-shadow:0 3px 14px #0006;font-size:13px}#platine-stick-diagnostic-panel{position:fixed;inset:12% 5% auto;z-index:2147483001;background:#171b27;color:#fff;border:1px solid #46506a;border-radius:16px;padding:16px;box-shadow:0 8px 32px #0009;font:14px system-ui;max-height:76%;overflow:auto}#platine-stick-diagnostic-panel button{border:0;border-radius:9px;padding:10px 14px;margin:5px;background:#2864e8;color:white;font-weight:700}#platine-stick-diagnostic-panel pre{white-space:pre-wrap;word-break:break-word;font:13px system-ui;color:#dce5ff}';
+              document.head.appendChild(style);
+              const entry = document.createElement('button');
+              entry.id = 'platine-stick-diagnostic-entry';
+              entry.textContent = 'تشخيص العصا الذكي';
+              document.body.appendChild(entry);
+              entry.addEventListener('click', function () {
+                let panel = document.getElementById('platine-stick-diagnostic-panel');
+                if (panel) { panel.remove(); return; }
+                panel = document.createElement('section');
+                panel.id = 'platine-stick-diagnostic-panel';
+                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اترك العصوين دون لمس لمدة 5 ثوانٍ. هذا الاختبار يقرأ البيانات فقط ولا يغيّر معايرة اليد.</div><button id="platine-stick-start">ابدأ الاختبار</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
+                document.body.appendChild(panel);
+                panel.querySelector('#platine-stick-close').onclick = () => panel.remove();
+                panel.querySelector('#platine-stick-start').onclick = function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  if (!window.AndroidHidBridge || !window.AndroidHidBridge.startStickDiagnostic()) {
+                    result.textContent = 'تعذر بدء التشخيص. تأكد من توصيل اليد عبر USB وفتح اتصالها في التطبيق.';
+                    return;
+                  }
+                  this.disabled = true;
+                  result.textContent = 'جارٍ جمع العينات... اترك العصوين دون لمس.';
+                  const started = Date.now();
+                  const timer = setInterval(function () {
+                    try {
+                      const data = JSON.parse(window.AndroidHidBridge.getStickDiagnostic());
+                      result.textContent = 'العينات: ' + data.sampleCount + '\nالحالة: ' + data.status + '\nالثقة بجودة العينة: ' + (data.confidence * 100).toFixed(1) + '%\n' + data.explanation;
+                      if (data.axes) {
+                        for (const axis of ['LX','LY','RX','RY']) {
+                          const a = data.axes[axis];
+                          result.textContent += '\n' + axis + ': الوسيط=' + a.median.toFixed(2) + ' | الانحراف=' + a.offset.toFixed(2) + ' | التذبذب=' + a.mad.toFixed(2) + ' | المدى=' + a.range;
+                        }
+                      }
+                      if (data.complete || Date.now() - started > 7000) {
+                        clearInterval(timer);
+                        panel.querySelector('#platine-stick-start').disabled = false;
+                      }
+                    } catch (error) {
+                      clearInterval(timer);
+                      result.textContent = 'حدث خطأ أثناء قراءة التشخيص: ' + error.message;
+                      panel.querySelector('#platine-stick-start').disabled = false;
+                    }
+                  }, 400);
+                };
+              });
+            })();
+        """.trimIndent()
+        target.evaluateJavascript(script, null)
     }
 
     @Deprecated("Deprecated in Android API")
