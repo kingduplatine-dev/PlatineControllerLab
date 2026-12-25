@@ -61,7 +61,7 @@ object StickMotionProfileComparisonAnalyzer {
         val timing = motion.sampleTiming ?: return null
         if (timing.intervalCount < MIN_TIMING_INTERVALS) return null
 
-        return StickMotionProfileSnapshot(
+        val snapshot = StickMotionProfileSnapshot(
             sampleCount = minOf(range.sampleCount, angular.left.sampleCount, angular.right.sampleCount, motion.sampleCount),
             axes = mapOf(
                 "LX" to range.leftX.toProfileAxis(),
@@ -75,6 +75,7 @@ object StickMotionProfileComparisonAnalyzer {
             p95ReportIntervalMs = timing.p95IntervalMs,
             reportIntervalMadMs = timing.medianAbsoluteDeviationMs
         )
+        return snapshot.takeIf(::isValidSnapshot)
     }
 
     fun compare(
@@ -82,12 +83,10 @@ object StickMotionProfileComparisonAnalyzer {
         after: StickMotionProfileSnapshot?
     ): StickMotionProfileComparison? {
         if (before == null || after == null ||
-            before.sampleCount < MIN_SAMPLES || after.sampleCount < MIN_SAMPLES ||
+            !isValidSnapshot(before) || !isValidSnapshot(after) ||
             kotlin.math.abs(after.sampleCount - before.sampleCount).toDouble() /
                 before.sampleCount.toDouble() > MAX_SAMPLE_COUNT_RELATIVE_DIFFERENCE ||
-            before.axes.keys != after.axes.keys ||
-            !before.medianReportIntervalMs.isFinite() ||
-            !after.medianReportIntervalMs.isFinite()) return null
+            before.axes.keys != after.axes.keys) return null
 
         val deltas = before.axes.mapValues { (axis, first) ->
             val second = after.axes.getValue(axis)
@@ -106,6 +105,24 @@ object StickMotionProfileComparisonAnalyzer {
             p95ReportIntervalMsDelta = after.p95ReportIntervalMs - before.p95ReportIntervalMs,
             reportIntervalMadMsDelta = after.reportIntervalMadMs - before.reportIntervalMadMs
         )
+    }
+
+    private fun isValidSnapshot(value: StickMotionProfileSnapshot): Boolean {
+        if (value.sampleCount < MIN_SAMPLES || value.axes.keys != setOf("LX", "LY", "RX", "RY")) return false
+        if (!value.leftCoveragePercent.isFinite() || value.leftCoveragePercent !in 0.0..100.0) return false
+        if (!value.rightCoveragePercent.isFinite() || value.rightCoveragePercent !in 0.0..100.0) return false
+        val timing = listOf(
+            value.medianReportIntervalMs,
+            value.p95ReportIntervalMs,
+            value.reportIntervalMadMs
+        )
+        if (timing.any { !it.isFinite() || it < 0.0 }) return false
+        return value.axes.values.all { axis ->
+            axis.negativeReach.isFinite() && axis.negativeReach >= 0.0 &&
+                axis.positiveReach.isFinite() && axis.positiveReach >= 0.0 &&
+                axis.imbalancePercent.isFinite() && axis.imbalancePercent >= 0.0 &&
+                axis.span >= 0
+        }
     }
 
     private fun hasUsableCoverage(value: StickAngularCoverage): Boolean =
