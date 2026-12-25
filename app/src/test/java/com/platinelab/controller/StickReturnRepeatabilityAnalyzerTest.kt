@@ -48,6 +48,24 @@ class StickReturnRepeatabilityAnalyzerTest {
         assertEquals(StickReturnRepeatabilityStatus.REPEATABLE, result.status)
     }
 
+    @Test fun oppositeDirectionOffsetsAreNotClassifiedAsRepeatedBias() {
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(cycle(4.0), cycle(-4.0), cycle(0.0))
+        )
+        assertEquals(StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET, result.status)
+        assertEquals(2, result.axes.getValue("LX").offsetCycles)
+        assertEquals(1, result.axes.getValue("LX").positiveOffsetCycles)
+        assertEquals(1, result.axes.getValue("LX").negativeOffsetCycles)
+    }
+
+    @Test fun sameDirectionOffsetsAreClassifiedAsRepeatedBias() {
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(cycle(4.0), cycle(4.0), cycle(0.0))
+        )
+        assertEquals(StickReturnRepeatabilityStatus.REPEATED_OFFSET, result.status)
+        assertEquals(2, result.axes.getValue("LX").positiveOffsetCycles)
+    }
+
     @Test fun multipleAxesInOneCycleDoNotFakeRepeatedOffset() {
         val axes = mapOf(
             "LX" to 4.0, "LY" to 4.0, "RX" to -4.0, "RY" to 0.0
