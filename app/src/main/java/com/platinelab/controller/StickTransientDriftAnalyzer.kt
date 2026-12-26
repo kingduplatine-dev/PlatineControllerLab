@@ -18,6 +18,7 @@ data class AxisTransientDrift(
 data class StickTransientDriftAdvice(
     val sampleCount: Int,
     val medianReportIntervalMs: Double,
+    val invalidTimestampIntervalCount: Int,
     val axes: Map<String, AxisTransientDrift>,
     val explanation: String
 )
@@ -39,10 +40,14 @@ object StickTransientDriftAnalyzer {
 
     fun analyze(samples: List<DualSenseStickSample>): StickTransientDriftAdvice? {
         if (samples.size < 60) return null
-        val intervals = samples.zipWithNext().mapNotNull { (a, b) ->
+        val allIntervals = samples.zipWithNext().map { (a, b) ->
             if (a.capturedAtNanos > 0L && b.capturedAtNanos > a.capturedAtNanos)
                 (b.capturedAtNanos - a.capturedAtNanos) / 1_000_000.0 else null
-        }.sorted()
+        }
+        val invalidIntervals = allIntervals.count { it == null }
+        val maximumInvalidIntervals = maxOf(3, (allIntervals.size * 0.05).toInt())
+        if (invalidIntervals > maximumInvalidIntervals) return null
+        val intervals = allIntervals.filterNotNull().sorted()
         if (intervals.size < 30) return null
         val medianInterval = median(intervals)
         if (medianInterval <= 0.0) return null
@@ -106,8 +111,8 @@ object StickTransientDriftAnalyzer {
             }
         }
         return StickTransientDriftAdvice(
-            samples.size, medianInterval, axes,
-            "يرصد هذا التحليل اختلاف وسيط نوافذ قصيرة عندما تكون العصا قريبة من المركز، ويستبعد النوافذ ذات فجوات توقيت USB الكبيرة. النتيجة مؤشر احتمالي وليست إثباتًا لعطل المستشعر؛ كما أن توقيت USB يصف وصول التقارير إلى الهاتف فقط."
+            samples.size, medianInterval, invalidIntervals, axes,
+            "يرصد هذا التحليل اختلاف وسيط نوافذ قصيرة عندما تكون العصا قريبة من المركز، ويستبعد النوافذ ذات فجوات توقيت USB الكبيرة. الفواصل الزمنية غير الصالحة: $invalidIntervals. إذا زادت عن 5% تقريبًا تُرفض اللقطة. النتيجة مؤشر احتمالي وليست إثباتًا لعطل المستشعر؛ كما أن توقيت USB يصف وصول التقارير إلى الهاتف فقط."
         )
     }
 
