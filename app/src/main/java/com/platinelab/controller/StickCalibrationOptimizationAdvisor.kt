@@ -48,7 +48,7 @@ object StickCalibrationOptimizationAdvisor {
         }
         motion?.sampleTiming?.takeIf { it.intervalCount >= StickMotionProfileComparisonAnalyzer.MIN_TIMING_INTERVALS }?.let { t ->
             findings += StickOptimizationFinding("USB_REPORT_TIMING_CONTEXT", StickOptimizationPriority.INFO, emptyList(),
-                "median=" + t.medianIntervalMs + "ms; p95=" + t.p95IntervalMs + "ms; MAD=" + t.medianAbsoluteDeviationMs + "ms; intervals=" + t.intervalCount,
+                "median=" + t.medianIntervalMs + "ms; p95=" + t.p95IntervalMs + "ms; MAD=" + t.medianAbsoluteDeviationMs + "ms; max=" + t.maxIntervalMs + "ms; longGaps=" + t.longGapCount + "; invalidIntervals=" + t.invalidIntervalCount + "; jitter=" + t.jitterPercent + "%; intervals=" + t.intervalCount,
                 "هذه فواصل وصول تقارير USB إلى الهاتف فقط؛ لا تقيس زمن استجابة اليد الداخلي أو تأخر اللعبة.")
         }
         if (returnRepeatability != null) when (returnRepeatability.status) {
