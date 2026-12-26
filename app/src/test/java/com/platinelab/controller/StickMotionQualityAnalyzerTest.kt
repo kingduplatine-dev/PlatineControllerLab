@@ -159,4 +159,36 @@ class StickMotionQualityAnalyzerTest {
         assertEquals(StickMotionQualityAnalyzer.MovementBand.INSUFFICIENT_TIMING,
             result.axes.getValue("LX").band)
     }
+
+
+    @Test fun movementProtocolReportsSeparateStationarySlowAndFastPhases() {
+        val data = mutableListOf<DualSenseStickSample>()
+        var timeMs = 10L
+        repeat(100) {
+            data.add(DualSenseStickSample(128, 128, 128, 128, timeMs * 1_000_000L))
+            timeMs += 10L
+        }
+        var value = 100
+        while (timeMs < 4_000L) {
+            data.add(DualSenseStickSample(value, 128, 128, 128, timeMs * 1_000_000L))
+            value += 1
+            timeMs += 50L
+        }
+        var fastValue = 100
+        var direction = 1
+        while (timeMs <= 8_000L) {
+            data.add(DualSenseStickSample(fastValue, 128, 128, 128, timeMs * 1_000_000L))
+            fastValue += direction * 4
+            if (fastValue >= 220) direction = -1
+            if (fastValue <= 40) direction = 1
+            timeMs += 20L
+        }
+        val result = StickMotionQualityAnalyzer.analyzeMovementProtocol(data)!!
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.STATIONARY,
+            result.phaseMetrics.getValue("stationary").getValue("LX").band)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.SLOW,
+            result.phaseMetrics.getValue("slow").getValue("LX").band)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.FAST,
+            result.phaseMetrics.getValue("fast").getValue("LX").band)
+    }
 }
