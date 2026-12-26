@@ -395,7 +395,8 @@ class MainActivity : Activity() {
                            INSUFFICIENT_CAPTURES: 'نحتاج ثلاثة اختبارات صالحة على الأقل',
                            NO_REPEATED_SHIFT: 'لم يتكرر تغير المركز',
                            ISOLATED_SHIFT: 'تغير معزول ظهر مرة واحدة',
-                           REPEATED_SHIFT: 'تكرر تغير المركز عبر جلسات مستقلة'
+                           DIRECTION_INCONSISTENT: 'تغير المركز ظهر باتجاهات متعاكسة؛ النتيجة غير متسقة',
+                           REPEATED_SHIFT: 'تكرر تغير المركز في الاتجاه نفسه عبر جلسات مستقلة'
                          };
                          result.textContent += '\\n\\nتكرار تغير المركز بين الجلسات المستقلة (' + repeatability.captureCount + ' جلسات محفوظة لهذه اليد):';
                          for (const axis of ['LX','LY','RX','RY']) {
