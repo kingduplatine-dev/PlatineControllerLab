@@ -107,12 +107,13 @@ object StickCalibrationComparisonAnalyzer {
             regressed > 0 -> CalibrationComparisonStatus.REGRESSED
             else -> CalibrationComparisonStatus.UNCHANGED
         }
+        val counts = "محاور تحسنت=$improved؛ دون تغير=$unchanged؛ تراجعت=$regressed؛ بنتائج متعارضة=$mixed."
         val explanation = when (status) {
-            CalibrationComparisonStatus.IMPROVED -> "تحسّن عدد من محاور المركز أو استقرارها مقارنة بخط الأساس."
-            CalibrationComparisonStatus.REGRESSED -> "تراجع عدد من محاور المركز أو استقرارها مقارنة بخط الأساس."
-            CalibrationComparisonStatus.UNCHANGED -> "لم يظهر تغير يتجاوز حدود القياس في المحاور المقارنة."
-            CalibrationComparisonStatus.MIXED -> "تحسنت بعض المحاور بينما تراجعت محاور أخرى؛ لا يمكن إعلان تحسن شامل."
-            CalibrationComparisonStatus.INCOMPARABLE -> "التسجيلان غير صالحين للمقارنة."
+            CalibrationComparisonStatus.IMPROVED -> "تحسّن عدد من محاور المركز أو استقرارها مقارنة بخط الأساس. $counts"
+            CalibrationComparisonStatus.REGRESSED -> "تراجع عدد من محاور المركز أو استقرارها مقارنة بخط الأساس. $counts"
+            CalibrationComparisonStatus.UNCHANGED -> "لم يظهر تغير يتجاوز حدود القياس في المحاور المقارنة. $counts"
+            CalibrationComparisonStatus.MIXED -> "النتائج متفاوتة بين المحاور أو بين مقاييس المحور نفسه؛ لا يمكن إعلان تحسن شامل. $counts"
+            CalibrationComparisonStatus.INCOMPARABLE -> "التسجيلان غير صالحين للمقارنة. $counts"
         }
         return StickCalibrationComparison(status, improved, unchanged, regressed, mixed, comparisons, explanation)
     }
