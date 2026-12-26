@@ -14,9 +14,9 @@ object StickCalibrationOptimizationAdvisor {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
                 val axes = listOf("LX" to center.leftX, "LY" to center.leftY, "RX" to center.rightX, "RY" to center.rightY)
                     .filter { abs(it.second.offsetFromNominal) >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }.map { it.first }
-                findings += StickOptimizationFinding("CENTER_OFFSET", if (center.centerCorrectionSuggested) StickOptimizationPriority.ACTION else StickOptimizationPriority.REVIEW, axes,
-                    "عينات=" + center.sampleCount + "؛ الثقة=" + center.confidence + "؛ المحاور=" + axes.joinToString(),
-                    if (center.centerCorrectionSuggested) "يمكن التفكير في معايرة المركز المدعومة ثم إعادة اختبار الثبات." else "أعد اختبار الثبات قبل أي تغيير؛ الثقة غير كافية.")
+                findings += StickOptimizationFinding("CENTER_OFFSET", StickOptimizationPriority.REVIEW, axes,
+                    "اختبار واحد؛ عينات=" + center.sampleCount + "؛ الثقة=" + center.confidence + "؛ المحاور=" + axes.joinToString(),
+                    if (center.centerCorrectionSuggested) "جودة هذه القراءة جيدة، لكنها اختبار واحد فقط؛ كرر اختبار الثبات في جلسات مستقلة وتأكد من تكرر الانحراف على المحور نفسه قبل التفكير في معايرة المركز." else "أعد اختبار الثبات في جلسات مستقلة قبل أي تغيير؛ جودة القراءة الحالية غير كافية.")
             }
             StickAdviceStatus.MOVEMENT_DETECTED, StickAdviceStatus.EXCESSIVE_NOISE, StickAdviceStatus.INSUFFICIENT_DATA ->
                 findings += StickOptimizationFinding("CENTER_CAPTURE_NOT_TRUSTWORTHY", StickOptimizationPriority.REVIEW, emptyList(), center.explanation, "أعد اختبار الثبات واترك العصوين دون لمس.")
