@@ -1,0 +1,51 @@
+package com.platinelab.controller
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class StickSessionDriftAnalyzerTest {
+    private fun samples(endOffset: Int = 0): List<DualSenseStickSample> =
+        (0 until 300).map { i ->
+            DualSenseStickSample(
+                leftX = if (i >= 240) 128 + endOffset else 128,
+                leftY = 128, rightX = 128, rightY = 128,
+                capturedAtNanos = 1_000_000_000L + i * 25_000_000L
+            )
+        }
+
+    @Test fun detectsCenterShiftBetweenBeginningAndEnd() {
+        val result = StickSessionDriftAnalyzer.analyze(samples(5))
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.POSSIBLE_SESSION_SHIFT, result!!.axes.getValue("LX").status)
+        assertEquals(5.0, result.axes.getValue("LX").delta, 0.0)
+        assertEquals(SessionDriftStatus.NO_SESSION_SHIFT, result.axes.getValue("LY").status)
+    }
+
+    @Test fun stableCaptureHasNoSessionShift() {
+        val result = StickSessionDriftAnalyzer.analyze(samples())
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.NO_SESSION_SHIFT, result!!.axes.getValue("LX").status)
+    }
+
+    @Test fun rejectsShortCapture() {
+        assertNull(StickSessionDriftAnalyzer.analyze(samples().take(50)))
+    }
+
+    @Test fun rejectsInvalidTimestampSequence() {
+        val broken = samples().mapIndexed { index, sample ->
+            if (index == 150) sample.copy(capturedAtNanos = 1L) else sample
+        }
+        assertNull(StickSessionDriftAnalyzer.analyze(broken))
+    }
+
+    @Test fun doesNotTreatLargeMovementAsCenterShift() {
+        val moved = samples().mapIndexed { index, sample ->
+            if (index in 240..299) sample.copy(leftX = 180) else sample
+        }
+        val result = StickSessionDriftAnalyzer.analyze(moved)
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
+    }
+}
