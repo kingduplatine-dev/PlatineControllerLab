@@ -53,4 +53,20 @@ class StickTransientDriftAnalyzerTest {
         assertNotNull(result)
         assertEquals(TransientDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
     }
+
+    @Test fun rejectsCaptureWithTooManyInvalidTimestampIntervals() {
+        val invalid = capture().mapIndexed { index, sample ->
+            if (index in 20..30) sample.copy(capturedAtNanos = 1_000_000_000L) else sample
+        }
+        assertEquals(null, StickTransientDriftAnalyzer.analyze(invalid))
+    }
+
+    @Test fun largeMovementAwayFromCenterIsNotMisclassifiedAsTransientCenterDrift() {
+        val moved = capture(offsetWindow = 3).map { sample ->
+            if (sample.leftX == 135) sample.copy(leftX = 160) else sample
+        }
+        val result = StickTransientDriftAnalyzer.analyze(moved)
+        assertNotNull(result)
+        assertEquals(TransientDriftStatus.NO_TRANSIENT_OFFSET, result!!.axes.getValue("LX").status)
+    }
 }
