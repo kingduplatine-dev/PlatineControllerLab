@@ -22,6 +22,9 @@ data class StickTransientDriftAdvice(
     val explanation: String
 )
 
+private data class TransientAxisSpec(val name: String, val read: (DualSenseStickSample) -> Int)
+private data class TransientStickSpec(val x: TransientAxisSpec, val y: TransientAxisSpec)
+
 /**
  * Looks for repeatable short-lived raw-value shifts while a stick is near
  * its nominal center. Windows with irregular host-side report timing are
@@ -55,11 +58,9 @@ object StickTransientDriftAnalyzer {
             }
         }
         val axes = linkedMapOf<String, AxisTransientDrift>()
-        data class AxisSpec(val name: String, val read: (DualSenseStickSample) -> Int)
-        data class StickSpec(val x: AxisSpec, val y: AxisSpec)
         val sticks = listOf(
-            StickSpec(AxisSpec("LX") { it.leftX }, AxisSpec("LY") { it.leftY }),
-            StickSpec(AxisSpec("RX") { it.rightX }, AxisSpec("RY") { it.rightY })
+            TransientStickSpec(TransientAxisSpec("LX") { it.leftX }, TransientAxisSpec("LY") { it.leftY }),
+            TransientStickSpec(TransientAxisSpec("RX") { it.rightX }, TransientAxisSpec("RY") { it.rightY })
         )
         for (stick in sticks) {
             val x = stick.x.read
