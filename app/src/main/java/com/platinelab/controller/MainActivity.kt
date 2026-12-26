@@ -147,11 +147,25 @@ class MainActivity : Activity() {
                     if (data.axes) {
                       for (const axis of ['LX','LY','RX','RY']) {
                         const a = data.axes[axis];
-                        if (a) result.textContent += '\\n' + axis +
-                          ' — انحراف المركز: ' + a.beforeAbsoluteOffset.toFixed(2) +
-                          ' ← ' + a.afterAbsoluteOffset.toFixed(2) +
-                          ' | MAD: ' + a.beforeNoiseMad.toFixed(2) +
-                          ' ← ' + a.afterNoiseMad.toFixed(2);
+                        if (a) {
+                          const offsetDelta = a.offsetImprovement;
+                          const noiseDelta = a.noiseImprovement;
+                          const rangeDelta = a.beforeRange - a.afterRange;
+                          const positive = offsetDelta > 0.5 || noiseDelta > 0.25 || rangeDelta >= 1;
+                          const negative = offsetDelta < -0.5 || noiseDelta < -0.25 || rangeDelta <= -1;
+                          const axisStatus = positive && negative ? 'مختلط: تحسن وتراجع في مؤشرات مختلفة' :
+                            positive ? 'تحسن' : negative ? 'تراجع' : 'مستقر ضمن هامش القياس';
+                          result.textContent += '\\n' + axis + ' — التقييم: ' + axisStatus +
+                            '\\n  انحراف المركز المطلق: ' + a.beforeAbsoluteOffset.toFixed(2) +
+                            ' ← ' + a.afterAbsoluteOffset.toFixed(2) +
+                            ' (فرق التحسن: ' + offsetDelta.toFixed(2) + ')' +
+                            '\\n  تذبذب MAD: ' + a.beforeNoiseMad.toFixed(2) +
+                            ' ← ' + a.afterNoiseMad.toFixed(2) +
+                            ' (فرق التحسن: ' + noiseDelta.toFixed(2) + ')' +
+                            '\\n  مدى القراءات أثناء الثبات: ' + a.beforeRange +
+                            ' ← ' + a.afterRange +
+                            ' (فرق التحسن: ' + rangeDelta + ')';
+                        }
                       }
                     }
                   } catch (error) {
