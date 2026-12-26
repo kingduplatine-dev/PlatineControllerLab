@@ -38,6 +38,19 @@ data class CalibrationAxisComparison(
                 else -> CalibrationAxisComparisonStatus.UNCHANGED
             }
         }
+
+    /** Conservative next step for this axis; never changes controller settings. */
+    val recommendation: String
+        get() = when (status) {
+            CalibrationAxisComparisonStatus.IMPROVED ->
+                "تحسن هذا المحور؛ احتفظ بالنتيجة وأعد اختبار الثبات للتأكد من استمرار التحسن."
+            CalibrationAxisComparisonStatus.REGRESSED ->
+                "تراجع هذا المحور؛ أعد اختبار الثبات له وحده، ثم راجع المعايرة المدعومة إذا تأكد التراجع."
+            CalibrationAxisComparisonStatus.MIXED ->
+                "تحسن أحد المقاييس وتراجع آخر في هذا المحور؛ لا تعتمد التغيير قبل اختبار المركز والضوضاء والمدى كلٌّ على حدة."
+            CalibrationAxisComparisonStatus.UNCHANGED ->
+                "لم يتغير هذا المحور بما يتجاوز حدود القياس؛ لا حاجة لتعديل إضافي بناءً على هذه المقارنة."
+        }
 }
 
 data class StickCalibrationComparison(
