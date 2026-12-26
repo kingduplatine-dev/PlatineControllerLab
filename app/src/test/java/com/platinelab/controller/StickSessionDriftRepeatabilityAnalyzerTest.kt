@@ -47,6 +47,21 @@ class StickSessionDriftRepeatabilityAnalyzerTest {
             result.axes.getValue("LX").status)
     }
 
+    @Test fun opposingShiftDirectionsAreNotReportedAsRepeatedDrift() {
+        val opposite = advice(SessionDriftStatus.POSSIBLE_SESSION_SHIFT).let { original ->
+            original.copy(axes = original.axes.toMutableMap().apply {
+                put("LX", original.axes.getValue("LX").copy(startMedian = 132.0, endMedian = 127.0, delta = -5.0))
+            })
+        }
+        val result = StickSessionDriftRepeatabilityAnalyzer.analyze(listOf(
+            capture(1, SessionDriftStatus.POSSIBLE_SESSION_SHIFT),
+            SessionDriftCapture(2, opposite),
+            capture(3, SessionDriftStatus.NO_SESSION_SHIFT)
+        ))
+        assertEquals(SessionDriftRepeatabilityStatus.DIRECTION_INCONSISTENT,
+            result.axes.getValue("LX").status)
+    }
+
     @Test fun ignoresDuplicateCaptureIds() {
         val result = StickSessionDriftRepeatabilityAnalyzer.analyze(listOf(
             capture(1, SessionDriftStatus.POSSIBLE_SESSION_SHIFT),
