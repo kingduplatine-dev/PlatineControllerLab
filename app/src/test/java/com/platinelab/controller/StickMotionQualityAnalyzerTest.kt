@@ -125,8 +125,8 @@ class StickMotionQualityAnalyzerTest {
     }
 
     @Test fun movementProtocolSeparatesSlowAndFasterObservedMovementRates() {
-        val slow = timedMovement((0 until 100).map { 100 + it })
-        val faster = timedMovement((0 until 100).map { 20 + it * 2 })
+        val slow = timedMovement((0 until 100).map { 100 + it }, intervalMs = 100L)
+        val faster = timedMovement((0 until 100).map { 20 + it * 2 }, intervalMs = 20L)
         val slowResult = StickMotionQualityAnalyzer.analyzeMovementProtocol(slow)!!
         val fastResult = StickMotionQualityAnalyzer.analyzeMovementProtocol(faster)!!
         assertEquals(StickMotionQualityAnalyzer.MovementBand.SLOW, slowResult.axes.getValue("LX").band)
