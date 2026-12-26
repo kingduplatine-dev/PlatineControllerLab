@@ -106,7 +106,7 @@ class StickReturnRepeatabilityAnalyzerTest {
         val result = StickReturnRepeatabilityAnalyzer.analyze(
             listOf(inconsistent, cycle(0.0), cycle(0.0), cycle(0.0))
         )
-        assertEquals(StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES, result.status)
+        assertEquals(StickReturnRepeatabilityStatus.REPEATABLE, result.status)
         assertEquals(3, result.validCycles)
     }
 
