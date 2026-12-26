@@ -77,4 +77,24 @@ class StickCalibrationOptimizationAdvisorTest {
     @Test fun advisorNeverExposesCompositeScore() {
         assertTrue(StickCalibrationOptimizationAdvisor.analyze(sweep(), null, null).readOnly)
     }
+
+
+    @Test fun transientCenterOffsetBecomesReviewFindingWithoutAutomaticCalibration() {
+        val transient = StickTransientDriftAdvice(
+            sampleCount = 600,
+            medianReportIntervalMs = 10.0,
+            axes = mapOf(
+                "LX" to AxisTransientDrift(6, 1, 128.0, 0.0, 7.0, 1, TransientDriftStatus.POSSIBLE_TRANSIENT_OFFSET),
+                "LY" to AxisTransientDrift(6, 0, 128.0, 0.0, 0.0, 0, TransientDriftStatus.NO_TRANSIENT_OFFSET)
+            ),
+            explanation = "test"
+        )
+        val advice = StickCalibrationOptimizationAdvisor.analyze(null, null, null, transientDrift = transient)
+        val finding = advice.findings.single()
+        assertEquals("POSSIBLE_TRANSIENT_CENTER_OFFSET", finding.code)
+        assertEquals(listOf("LX"), finding.axes)
+        assertEquals(StickOptimizationPriority.REVIEW, finding.priority)
+        assertTrue(finding.recommendation.contains("لا تنفذ معايرة تلقائية"))
+        assertTrue(advice.readOnly)
+    }
 }
