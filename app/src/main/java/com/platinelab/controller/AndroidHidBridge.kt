@@ -549,6 +549,7 @@ class AndroidHidBridge(
             put("transientDrift", transientDrift?.let { advice -> JSONObject().apply {
                 put("sampleCount", advice.sampleCount)
                 put("medianReportIntervalMs", advice.medianReportIntervalMs)
+                put("invalidTimestampIntervalCount", advice.invalidTimestampIntervalCount)
                 put("explanation", advice.explanation)
                 put("axes", JSONObject().apply {
                     advice.axes.forEach { (name, axis) ->
