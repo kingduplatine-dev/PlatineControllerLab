@@ -389,6 +389,23 @@ class MainActivity : Activity() {
                       } else {
                         result.textContent += '\\nكشف الانحراف المتقطع: لا توجد عينات زمنية كافية أو عينات كافية قرب المركز.';
                       }
+                      if (data.transientDriftRepeatability) {
+                        const repeatability = data.transientDriftRepeatability;
+                        const repeatLabels = {
+                          INSUFFICIENT_CAPTURES: 'نحتاج ثلاثة اختبارات مستقلة على الأقل',
+                          NO_REPEATED_OFFSET: 'لم يتكرر الانحراف على هذا المحور',
+                          ISOLATED_OFFSET: 'ظهر مرة واحدة فقط',
+                          REPEATED_OFFSET: 'تكرر في اختبارات مستقلة'
+                        };
+                        result.textContent += '\\n\\nتكرار الانحراف بين الاختبارات المستقلة (' + repeatability.captureCount + '):';
+                        for (const axis of ['LX','LY','RX','RY']) {
+                          const q = repeatability.axes[axis];
+                          if (!q) continue;
+                          result.textContent += '\\n' + axis + ': ' + repeatLabels[q.status] +
+                            ' | ' + q.affectedCaptureCount + '/' + q.captureCount;
+                        }
+                        result.textContent += '\\n' + repeatability.explanation;
+                      }
                       if (data.optimizationAdvice) {
                         const advice = data.optimizationAdvice;
                         result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + advice.findingCount + ' ملاحظات';
