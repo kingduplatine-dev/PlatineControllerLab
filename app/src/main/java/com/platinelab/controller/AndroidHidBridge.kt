@@ -527,6 +527,23 @@ class AndroidHidBridge(
                         })
                     }
                 })
+                put("phases", JSONObject().apply {
+                    protocol.phaseMetrics.forEach { (phaseName, phaseAxes) ->
+                        put(phaseName, JSONObject().apply {
+                            phaseAxes.forEach { (axisName, axis) ->
+                                put(axisName, JSONObject().apply {
+                                    put("medianUnitsPerSecond", axis.medianUnitsPerSecond)
+                                    put("p95UnitsPerSecond", axis.p95UnitsPerSecond)
+                                    put("stationaryRatio", axis.stationaryRatio)
+                                    put("directionReversalCount", axis.directionReversalCount)
+                                    put("abruptChangeCount", axis.abruptChangeCount)
+                                    put("validIntervalCount", axis.validIntervalCount)
+                                    put("band", axis.band.name)
+                                })
+                            }
+                        })
+                    }
+                })
             } } ?: JSONObject.NULL)
             val currentControllerKey = controllerBaselineKey()
             val returnAdvice = synchronized(completedStickReturnCycles) {
