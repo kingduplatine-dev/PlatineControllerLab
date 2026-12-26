@@ -122,7 +122,7 @@ class MainActivity : Activity() {
                 if (panel) { panel.remove(); return; }
                 panel = document.createElement('section');
                 panel.id = 'platine-stick-diagnostic-panel';
-                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><button id="platine-stick-save-baseline">حفظ خط الأساس قبل المعايرة</button><button id="platine-stick-compare-baseline">مقارنة مع خط الأساس</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): حرّك العصوين اليسرى واليمنى معًا ببطء في دوائر كاملة طوال مدة الاختبار، حتى نقيسهما معًا.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><button id="platine-stick-motion-save">حفظ خط أساس الحركة قبل المعايرة</button><button id="platine-stick-motion-replace">استبدال خط الأساس المحفوظ</button><button id="platine-stick-motion-compare">مقارنة الحركة بعد المعايرة</button><div style="margin-top:6px">الترتيب الصحيح: احفظ خط الأساس، نفّذ المعايرة، ثم أعد اختبار الحركة كاملًا قبل المقارنة. لا تكفي إعادة فتح اللوحة.</div><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
+                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><button id="platine-stick-save-baseline">حفظ خط الأساس قبل المعايرة</button><button id="platine-stick-compare-baseline">مقارنة مع خط الأساس</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): أول ثانية اترك العصوين دون لمس، ثم 3 ثوانٍ دوائر كاملة ببطء، وآخر 4 ثوانٍ دوائر أسرع بسلاسة دون نفض مفاجئ.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><button id="platine-stick-motion-save">حفظ خط أساس الحركة قبل المعايرة</button><button id="platine-stick-motion-replace">استبدال خط الأساس المحفوظ</button><button id="platine-stick-motion-compare">مقارنة الحركة بعد المعايرة</button><div style="margin-top:6px">الترتيب الصحيح: احفظ خط الأساس، نفّذ المعايرة، ثم أعد اختبار الحركة كاملًا قبل المقارنة. لا تكفي إعادة فتح اللوحة.</div><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
                 document.body.appendChild(panel);
                 panel.querySelector('#platine-stick-close').onclick = () => panel.remove();
 
@@ -271,7 +271,7 @@ class MainActivity : Activity() {
                   }
                   this.disabled = true;
                   const start = Date.now();
-                  result.textContent = 'حرّك العصوين اليسرى واليمنى معًا ببطء في دوائر كاملة لمدة 8 ثوانٍ...';
+                  result.textContent = 'اترك العصوين أول ثانية، ثم حرّكهما ببطء في دوائر كاملة 3 ثوانٍ، وبعدها أسرع بسلاسة 4 ثوانٍ...';
                   const timer = setInterval(function () {
                     try {
                       const data = JSON.parse(window.AndroidHidBridge.getStickMotionDiagnostic());
@@ -342,6 +342,25 @@ class MainActivity : Activity() {
                             ' | نسبة الثبات: ' + (Number(q.stationaryRatio) * 100).toFixed(1) + '%' +
                             ' | انعكاسات الاتجاه: ' + q.directionReversalCount +
                             ' | تغيرات مفاجئة: ' + q.abruptChangeCount;
+                        }
+                        if (protocol.phases) {
+                          const phaseTitles = {
+                            stationary: 'مرحلة الثبات (الثانية الأولى)',
+                            slow: 'مرحلة الحركة البطيئة (3 ثوانٍ)',
+                            fast: 'مرحلة الحركة الأسرع (4 ثوانٍ)'
+                          };
+                          for (const phaseName of ['stationary','slow','fast']) {
+                            const phaseAxes = protocol.phases[phaseName];
+                            if (!phaseAxes) continue;
+                            result.textContent += '\\n' + phaseTitles[phaseName] + ':';
+                            for (const axis of ['LX','LY','RX','RY']) {
+                              const q = phaseAxes[axis];
+                              if (q) result.textContent += '\\n' + axis + ' ' + bandLabels[q.band] +
+                                ' — وسيط ' + Number(q.medianUnitsPerSecond).toFixed(1) +
+                                ' وحدة/ث، قفزات ' + q.abruptChangeCount +
+                                '، انعكاسات ' + q.directionReversalCount;
+                            }
+                          }
                         }
                         result.textContent += '\\n' + protocol.explanation +
                           '\\nمهم: هذه سرعة حركة العصا كما ظهرت في العينات، وليست قياسًا لزمن استجابة اليد أو اللعبة.';
