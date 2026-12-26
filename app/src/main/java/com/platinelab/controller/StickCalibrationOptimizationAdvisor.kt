@@ -71,7 +71,7 @@ object StickCalibrationOptimizationAdvisor {
         }
         if (profileComparison != null) {
             val axisEvidence = profileComparison.axes.toSortedMap().map { (axis, delta) ->
-                "$axis: مدى سالب=${delta.negativeReachDelta}؛ مدى موجب=${delta.positiveReachDelta}؛ تغير عدم التماثل=${delta.imbalancePercentDelta} نقطة مئوية؛ تغير الامتداد=${delta.spanDelta}"
+                "$axis: مدى سالب=${delta.negativeReachDelta}؛ مدى موجب=${delta.positiveReachDelta}؛ تغير عدم التماثل=${delta.imbalancePercentDelta} نقطة مئوية؛ تغير الامتداد=${delta.spanDelta}؛ وسيط خطوة الحركة=${delta.medianStepDelta}؛ P95=${delta.p95StepDelta}؛ MAD=${delta.stepMadDelta}؛ نسبة القفزات=${delta.spikeRatioDelta}"
             }
             val evidence = axisEvidence.joinToString(" | ") +
                 "؛ التغطية اليسرى=${profileComparison.leftCoveragePercentDelta} نقطة مئوية" +
@@ -81,7 +81,7 @@ object StickCalibrationOptimizationAdvisor {
                 "؛ MAD=${profileComparison.reportIntervalMadMsDelta}ms"
             findings += StickOptimizationFinding(
                 "BEFORE_AFTER_PROFILE_DELTAS", StickOptimizationPriority.INFO, profileComparison.axes.keys.sorted(), evidence,
-                "هذه فروق رقمية مستقلة وليست حكمًا إجماليًا: زيادة المدى ليست دائمًا تحسنًا، وانخفاض عدم التماثل قد يكون أفضل. قارن كل محور وكرر الاختبار بالشروط نفسها. فروق USB تخص وصول التقارير إلى الهاتف ولا تقيس زمن استجابة اليد أو اللعبة."
+                "هذه فروق رقمية مستقلة وليست حكمًا إجماليًا: زيادة المدى ليست دائمًا تحسنًا، وانخفاض عدم التماثل قد يكون أفضل. مؤشرات خطوة الحركة تصف تغير العينات المتتالية وتتأثر بسرعة تحريكك؛ لا تثبت وحدها سلاسة ميكانيكية أو سرعة استجابة. قارن كل محور وكرر الاختبار بالشروط نفسها. فروق USB تخص وصول التقارير إلى الهاتف ولا تقيس زمن استجابة اليد أو اللعبة."
             )
         }
         return StickOptimizationAdvice(findings)
