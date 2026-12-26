@@ -36,6 +36,13 @@ class StickCalibrationComparisonAnalyzerTest {
             axisComparison(offsetImprovement = 0.6, noiseImprovement = -0.3).status
         )
     }
+
+    @Test fun perAxisRecommendationMatchesImprovedRegressedMixedAndUnchangedEvidence() {
+        assertTrue(axisComparison(offsetImprovement = 0.8).recommendation.contains("تحسن هذا المحور"))
+        assertTrue(axisComparison(offsetImprovement = -0.8).recommendation.contains("تراجع هذا المحور"))
+        assertTrue(axisComparison(offsetImprovement = 0.8, noiseImprovement = -0.4).recommendation.contains("أحد المقاييس"))
+        assertTrue(axisComparison().recommendation.contains("لم يتغير هذا المحور"))
+    }
     private fun capture(x: Int, y: Int = 127, count: Int = 120) =
         StickCalibrationAdvisor.analyze(List(count) { DualSenseStickSample(x, y, 128, 127) })
 
