@@ -42,10 +42,10 @@ object StickSessionDriftAnalyzer {
         val invalid = samples.zipWithNext().count { (a, b) ->
             a.capturedAtNanos <= 0L || b.capturedAtNanos <= a.capturedAtNanos
         }
-        if (invalid > maxOf(3, ((samples.size - 1) * 0.05).toInt())) return null
-        if (samples.any { it.capturedAtNanos <= 0L }) return null
-        val ordered = samples.sortedBy { it.capturedAtNanos }
-        if (ordered.zipWithNext().any { (a, b) -> b.capturedAtNanos <= a.capturedAtNanos }) return null
+        // Preserve capture order. Sorting timestamps would hide out-of-order USB
+        // reports and could make a corrupted sequence look like session drift.
+        if (invalid > 0 || samples.any { it.capturedAtNanos <= 0L }) return null
+        val ordered = samples
 
         val intervals = ordered.zipWithNext().map { (a, b) ->
             (b.capturedAtNanos - a.capturedAtNanos) / 1_000_000.0
