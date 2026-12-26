@@ -8,7 +8,7 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 
 /** Evidence-based read-only guidance. No score and no controller writes. */
 object StickCalibrationOptimizationAdvisor {
-    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null, sessionDrift: StickSessionDriftAdvice? = null): StickOptimizationAdvice {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null, sessionDrift: StickSessionDriftAdvice? = null, sessionDriftRepeatability: StickSessionDriftRepeatabilityAdvice? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
         if (center != null) when (center.status) {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
@@ -122,6 +122,33 @@ object StickCalibrationOptimizationAdvisor {
                         "$axis: بداية=${value.startMedian}؛ نهاية=${value.endMedian}؛ الفرق=${value.delta}"
                     }.joinToString(" | "),
                     "ظهر تغير بين بداية ونهاية التسجيل قرب المركز. أعد الاختبار بعد راحة قصيرة وبظروف مماثلة؛ لا تنفذ معايرة تلقائية. قد تؤثر الحرارة أو طريقة الإمساك في النتيجة."
+                )
+            }
+        }
+        if (sessionDriftRepeatability != null) {
+            val repeated = sessionDriftRepeatability.axes.filterValues {
+                it.status == SessionDriftRepeatabilityStatus.REPEATED_SHIFT
+            }
+            val isolated = sessionDriftRepeatability.axes.filterValues {
+                it.status == SessionDriftRepeatabilityStatus.ISOLATED_SHIFT
+            }
+            if (repeated.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "REPEATED_SESSION_CENTER_SHIFT", StickOptimizationPriority.REVIEW,
+                    repeated.keys.sorted(),
+                    repeated.toSortedMap().map { (axis, value) ->
+                        "$axis: ظهر التغير في ${value.affectedCaptureCount} من ${value.validCaptureCount} جلسات صالحة (${value.captureCount} إجمالًا)"
+                    }.joinToString(" | "),
+                    "تكرر تغير المركز على المحور نفسه عبر جلسات مستقلة محفوظة لهذه اليد. أعد اختبار الثبات بعد راحة قصيرة وافحص ظروف الاستخدام؛ لا تنفذ معايرة تلقائية، فهذا لا يثبت وحده تلف المستشعر."
+                )
+            } else if (isolated.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "ISOLATED_SESSION_CENTER_SHIFT", StickOptimizationPriority.INFO,
+                    isolated.keys.sorted(),
+                    isolated.toSortedMap().map { (axis, value) ->
+                        "$axis: ظهر التغير في جلسة واحدة من ${value.validCaptureCount} جلسات صالحة"
+                    }.joinToString(" | "),
+                    "التغير لم يتكرر حتى الآن؛ اجمع جلسات مستقلة إضافية قبل اتخاذ قرار معايرة."
                 )
             }
         }
