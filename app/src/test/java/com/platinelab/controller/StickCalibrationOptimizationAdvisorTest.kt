@@ -51,6 +51,28 @@ class StickCalibrationOptimizationAdvisorTest {
         assertEquals("INTERMITTENT_RETURN_OFFSET", advice.findings.single().code)
     }
 
+    @Test fun beforeAfterProfileDeltasAreReportedIndependentlyWithoutACompositeVerdict() {
+        val deltas = StickMotionProfileComparison(
+            axes = mapOf(
+                "LX" to StickMotionProfileAxisDelta(5.0, -2.0, -3.0, 3),
+                "RY" to StickMotionProfileAxisDelta(-1.0, 4.0, 2.0, 3)
+            ),
+            leftCoveragePercentDelta = 6.25,
+            rightCoveragePercentDelta = -6.25,
+            medianReportIntervalMsDelta = 0.5,
+            p95ReportIntervalMsDelta = 1.0,
+            reportIntervalMadMsDelta = 0.2
+        )
+        val advice = StickCalibrationOptimizationAdvisor.analyze(null, null, null, profileComparison = deltas)
+        val finding = advice.findings.single()
+        assertEquals("BEFORE_AFTER_PROFILE_DELTAS", finding.code)
+        assertEquals(listOf("LX", "RY"), finding.axes)
+        assertTrue(finding.evidence.contains("LX: مدى سالب=5.0"))
+        assertTrue(finding.evidence.contains("RY: مدى موجب=4.0"))
+        assertTrue(finding.recommendation.contains("ليست حكمًا إجماليًا"))
+        assertTrue(advice.readOnly)
+    }
+
     @Test fun advisorNeverExposesCompositeScore() {
         assertTrue(StickCalibrationOptimizationAdvisor.analyze(sweep(), null, null).readOnly)
     }
