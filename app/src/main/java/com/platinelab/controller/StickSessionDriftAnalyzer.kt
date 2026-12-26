@@ -3,7 +3,7 @@ package com.platinelab.controller
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-enum class SessionDriftStatus { INSUFFICIENT_DATA, NO_SESSION_SHIFT, POSSIBLE_SESSION_SHIFT }
+enum class SessionDriftStatus { INSUFFICIENT_DATA, NO_SESSION_SHIFT, POSSIBLE_SESSION_SHIFT, POSSIBLE_TRANSIENT_SHIFT }
 
 data class AxisSessionDrift(
     val startMedian: Double,
@@ -91,9 +91,32 @@ object StickSessionDriftAnalyzer {
                     val start = median(first)
                     val end = median(last)
                     val delta = end - start
-                    AxisSessionDrift(start, end, delta, first.size + last.size,
-                        if (abs(delta) >= MIN_SHIFT) SessionDriftStatus.POSSIBLE_SESSION_SHIFT
-                        else SessionDriftStatus.NO_SESSION_SHIFT)
+                    // Split the final edge into two chronological windows. A shift
+                    // must persist in both windows before it is called a session shift.
+                    val finalWindowStart = ordered.last().capturedAtNanos -
+                        (durationNanos * EDGE_FRACTION).toLong()
+                    val finalWindowMidpoint = finalWindowStart +
+                        (ordered.last().capturedAtNanos - finalWindowStart) / 2L
+                    val finalFirstHalf = eligible.filter {
+                        it.value.capturedAtNanos >= finalWindowStart &&
+                            it.value.capturedAtNanos < finalWindowMidpoint
+                    }.map { read(it.value).toDouble() }.sorted()
+                    val finalSecondHalf = eligible.filter {
+                        it.value.capturedAtNanos >= finalWindowMidpoint
+                    }.map { read(it.value).toDouble() }.sorted()
+                    val persistent = if (finalFirstHalf.size >= 10 && finalSecondHalf.size >= 10) {
+                        val firstDelta = median(finalFirstHalf) - start
+                        val secondDelta = median(finalSecondHalf) - start
+                        abs(firstDelta) >= MIN_SHIFT && abs(secondDelta) >= MIN_SHIFT &&
+                            firstDelta * secondDelta > 0.0 &&
+                            abs(firstDelta - secondDelta) <= 2.0
+                    } else false
+                    val status = when {
+                        abs(delta) < MIN_SHIFT -> SessionDriftStatus.NO_SESSION_SHIFT
+                        persistent -> SessionDriftStatus.POSSIBLE_SESSION_SHIFT
+                        else -> SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT
+                    }
+                    AxisSessionDrift(start, end, delta, first.size + last.size, status)
                 }
             }
         }
