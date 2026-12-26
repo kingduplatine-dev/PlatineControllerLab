@@ -4,6 +4,7 @@ enum class SessionDriftRepeatabilityStatus {
     INSUFFICIENT_CAPTURES,
     NO_REPEATED_SHIFT,
     ISOLATED_SHIFT,
+    DIRECTION_INCONSISTENT,
     REPEATED_SHIFT
 }
 
@@ -46,8 +47,18 @@ object StickSessionDriftRepeatabilityAnalyzer {
             val affected = distinct.count {
                 it.advice.axes[axis]?.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT
             }
+            val positiveAffected = distinct.count {
+                val item = it.advice.axes[axis]
+                item?.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT && item.delta > 0.0
+            }
+            val negativeAffected = distinct.count {
+                val item = it.advice.axes[axis]
+                item?.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT && item.delta < 0.0
+            }
             val status = when {
                 valid < MIN_VALID_CAPTURES -> SessionDriftRepeatabilityStatus.INSUFFICIENT_CAPTURES
+                positiveAffected > 0 && negativeAffected > 0 ->
+                    SessionDriftRepeatabilityStatus.DIRECTION_INCONSISTENT
                 affected >= MIN_REPEATED_CAPTURES -> SessionDriftRepeatabilityStatus.REPEATED_SHIFT
                 affected == 1 -> SessionDriftRepeatabilityStatus.ISOLATED_SHIFT
                 else -> SessionDriftRepeatabilityStatus.NO_REPEATED_SHIFT
