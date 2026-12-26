@@ -581,6 +581,7 @@ class AndroidHidBridge(
                     repeatability.axes.forEach { (name, axis) ->
                         put(name, JSONObject().apply {
                             put("captureCount", axis.captureCount)
+                            put("validCaptureCount", axis.validCaptureCount)
                             put("affectedCaptureCount", axis.affectedCaptureCount)
                             put("status", axis.status.name)
                         })
