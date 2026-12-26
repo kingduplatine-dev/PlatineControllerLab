@@ -28,9 +28,11 @@ class StickCalibrationComparisonAnalyzerTest {
         assertEquals(CalibrationAxisComparisonStatus.REGRESSED, axisComparison(noiseImprovement = -0.26).status)
     }
 
-    @Test fun perAxisStatusTreatsRangeChangeAndConflictingMetricsConsistently() {
-        assertEquals(CalibrationAxisComparisonStatus.IMPROVED, axisComparison(beforeRange = 5, afterRange = 4).status)
-        assertEquals(CalibrationAxisComparisonStatus.REGRESSED, axisComparison(beforeRange = 4, afterRange = 5).status)
+    @Test fun rangeChangeAloneIsDescriptiveAndDoesNotDetermineImprovement() {
+        assertEquals(CalibrationAxisComparisonStatus.UNCHANGED, axisComparison(beforeRange = 5, afterRange = 4).status)
+        assertEquals(CalibrationAxisComparisonStatus.UNCHANGED, axisComparison(beforeRange = 4, afterRange = 5).status)
+        assertTrue(axisComparison(beforeRange = 4, afterRange = 5).recommendation.contains("المدى اتسع"))
+        assertTrue(axisComparison(beforeRange = 5, afterRange = 4).recommendation.contains("المدى تقلص"))
         assertEquals(
             CalibrationAxisComparisonStatus.MIXED,
             axisComparison(offsetImprovement = 0.6, noiseImprovement = -0.3).status
