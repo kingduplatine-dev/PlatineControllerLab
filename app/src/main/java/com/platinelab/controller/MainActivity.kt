@@ -323,6 +323,31 @@ class MainActivity : Activity() {
                       } else {
                         result.textContent += '\\nتحليل تغير القراءات: عينات غير كافية.';
                       }
+                      if (data.movementProtocol) {
+                        const protocol = data.movementProtocol;
+                        const bandLabels = {
+                          STATIONARY: 'ثبات',
+                          SLOW: 'حركة بطيئة مسجلة',
+                          MODERATE: 'حركة متوسطة مسجلة',
+                          FAST: 'حركة سريعة مسجلة',
+                          INSUFFICIENT_TIMING: 'توقيت غير كافٍ'
+                        };
+                        result.textContent += '\\n\\nبروتوكول ديناميكية الحركة لكل محور:';
+                        for (const axis of ['LX','LY','RX','RY']) {
+                          const q = protocol.axes[axis];
+                          if (!q) continue;
+                          result.textContent += '\\n' + axis + ' — ' + bandLabels[q.band] +
+                            ' | وسيط معدل الحركة: ' + Number(q.medianUnitsPerSecond).toFixed(1) +
+                            ' وحدة/ث | المئين 95: ' + Number(q.p95UnitsPerSecond).toFixed(1) +
+                            ' | نسبة الثبات: ' + (Number(q.stationaryRatio) * 100).toFixed(1) + '%' +
+                            ' | انعكاسات الاتجاه: ' + q.directionReversalCount +
+                            ' | تغيرات مفاجئة: ' + q.abruptChangeCount;
+                        }
+                        result.textContent += '\\n' + protocol.explanation +
+                          '\\nمهم: هذه سرعة حركة العصا كما ظهرت في العينات، وليست قياسًا لزمن استجابة اليد أو اللعبة.';
+                      } else {
+                        result.textContent += '\\nبروتوكول الحركة: توقيت العينات غير كافٍ أو عدد العينات غير مكتمل.';
+                      }
                       if (data.optimizationAdvice) {
                         const advice = data.optimizationAdvice;
                         result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + advice.findingCount + ' ملاحظات';
