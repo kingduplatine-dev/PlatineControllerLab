@@ -719,7 +719,7 @@ class AndroidHidBridge(
                 .put("message", "يوجد خط أساس محفوظ لهذه اليد. لم أستبدله؛ استخدم زر الاستبدال فقط إذا أردت إنشاء مرجع جديد.").toString()
         }
         val payload = motionProfileToJson(profile).apply {
-            put("schemaVersion", 2)
+            put("schemaVersion", 3)
             put("savedAtEpochMs", System.currentTimeMillis())
         }.toString()
         preferences.edit().putString(storageKey, payload).apply()
@@ -766,6 +766,10 @@ class AndroidHidBridge(
                         put("positiveReachDelta", delta.positiveReachDelta)
                         put("imbalancePercentDelta", delta.imbalancePercentDelta)
                         put("spanDelta", delta.spanDelta)
+                        put("medianStepDelta", delta.medianStepDelta)
+                        put("p95StepDelta", delta.p95StepDelta)
+                        put("stepMadDelta", delta.stepMadDelta)
+                        put("spikeRatioDelta", delta.spikeRatioDelta)
                     })
                 }
             })
@@ -788,13 +792,17 @@ class AndroidHidBridge(
                     put("positiveReach", axis.positiveReach)
                     put("imbalancePercent", axis.imbalancePercent)
                     put("span", axis.span)
+                    put("medianStep", axis.medianStep)
+                    put("p95Step", axis.p95Step)
+                    put("stepMad", axis.stepMad)
+                    put("spikeRatio", axis.spikeRatio)
                 })
             }
         })
     }
 
     private fun motionProfileFromJson(json: JSONObject): StickMotionProfileSnapshot {
-        require(json.optInt("schemaVersion", 0) == 2) { "Unsupported motion profile schema" }
+        require(json.optInt("schemaVersion", 0) == 3) { "Unsupported motion profile schema" }
         val axesJson = json.getJSONObject("axes")
         val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
             val axis = axesJson.getJSONObject(name)
@@ -802,7 +810,11 @@ class AndroidHidBridge(
                 negativeReach = axis.getDouble("negativeReach"),
                 positiveReach = axis.getDouble("positiveReach"),
                 imbalancePercent = axis.getDouble("imbalancePercent"),
-                span = axis.getInt("span")
+                span = axis.getInt("span"),
+                medianStep = axis.getDouble("medianStep"),
+                p95Step = axis.getDouble("p95Step"),
+                stepMad = axis.getDouble("stepMad"),
+                spikeRatio = axis.getDouble("spikeRatio")
             )
         }
         return StickMotionProfileSnapshot(
