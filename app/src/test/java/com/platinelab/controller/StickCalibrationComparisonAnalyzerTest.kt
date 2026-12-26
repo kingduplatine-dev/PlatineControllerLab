@@ -60,6 +60,8 @@ class StickCalibrationComparisonAnalyzerTest {
         assertEquals(CalibrationComparisonStatus.MIXED, result.status)
         assertTrue(result.improvedAxes > 0)
         assertTrue(result.regressedAxes > 0)
+        assertTrue(result.explanation.contains("محاور تحسنت="))
+        assertTrue(result.explanation.contains("تراجعت="))
     }
 
     @Test fun reportsTradeoffWithinSameAxisAsMixedNotUnchanged() {
