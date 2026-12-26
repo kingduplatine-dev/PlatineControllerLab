@@ -89,6 +89,111 @@ object StickMotionQualityAnalyzer {
         )
     }
 
+
+    /**
+     * Describes the movement actually observed in raw samples, normalized by
+     * host-side sample time. It is not controller latency or game response.
+     */
+    enum class MovementBand { STATIONARY, SLOW, MODERATE, FAST, INSUFFICIENT_TIMING }
+
+    data class AxisMovementDynamics(
+        val medianUnitsPerSecond: Double,
+        val p95UnitsPerSecond: Double,
+        val stationaryRatio: Double,
+        val directionReversalCount: Int,
+        val abruptChangeCount: Int,
+        val validIntervalCount: Int,
+        val band: MovementBand
+    )
+
+    data class StickMovementProtocolAdvice(
+        val sampleCount: Int,
+        val timedIntervalCount: Int,
+        val axes: Map<String, AxisMovementDynamics>,
+        val explanation: String
+    )
+
+    /**
+     * Reports per-axis movement rate and transition shape using monotonic
+     * timestamps. Bands describe observed sample movement only; they do not
+     * measure how quickly the controller or game responds to a command.
+     */
+    fun analyzeMovementProtocol(samples: List<DualSenseStickSample>): StickMovementProtocolAdvice? {
+        if (samples.size < MIN_SAMPLES) return null
+        val axisValues = linkedMapOf(
+            "LX" to samples.map { it.leftX },
+            "LY" to samples.map { it.leftY },
+            "RX" to samples.map { it.rightX },
+            "RY" to samples.map { it.rightY }
+        )
+        val axes = axisValues.mapValues { (_, values) -> analyzeMovementAxis(samples, values) }
+        val timedCount = samples.zipWithNext().count { (a, b) ->
+            a.capturedAtNanos > 0L && b.capturedAtNanos > a.capturedAtNanos
+        }
+        if (timedCount < 30) {
+            val unavailable = axes.mapValues { (_, q) -> q.copy(band = MovementBand.INSUFFICIENT_TIMING) }
+            return StickMovementProtocolAdvice(
+                samples.size, timedCount, unavailable,
+                "تعذر تصنيف معدل الحركة بثقة: نحتاج إلى 30 فاصلاً زمنيًا صالحًا على الأقل. هذه المقاييس لا تمثل زمن استجابة اليد أو اللعبة."
+            )
+        }
+        return StickMovementProtocolAdvice(
+            samples.size, timedCount, axes,
+            "معدل الحركة محسوب من تغير القيم الخام مقسومًا على زمن وصول العينات في الهاتف. التصنيفات تصف سرعة الحركة المسجلة فقط، ولا تقيس تأخر اليد أو سرعة استجابتها داخل اللعبة."
+        )
+    }
+
+    private fun analyzeMovementAxis(
+        samples: List<DualSenseStickSample>,
+        values: List<Int>
+    ): AxisMovementDynamics {
+        val rates = mutableListOf<Double>()
+        var stationary = 0
+        var reversals = 0
+        var previousDirection = 0
+        val rawRates = mutableListOf<Double>()
+        for (i in 0 until samples.lastIndex) {
+            val first = samples[i]
+            val second = samples[i + 1]
+            if (first.capturedAtNanos <= 0L || second.capturedAtNanos <= first.capturedAtNanos) continue
+            val delta = values[i + 1] - values[i]
+            val seconds = (second.capturedAtNanos - first.capturedAtNanos) / 1_000_000_000.0
+            if (seconds <= 0.0) continue
+            val rate = abs(delta) / seconds
+            rates.add(rate)
+            rawRates.add(rate)
+            if (abs(delta) <= 1) stationary++
+            val direction = when {
+                delta > 1 -> 1
+                delta < -1 -> -1
+                else -> 0
+            }
+            if (direction != 0) {
+                if (previousDirection != 0 && direction != previousDirection) reversals++
+                previousDirection = direction
+            }
+        }
+        if (rates.isEmpty()) return AxisMovementDynamics(
+            0.0, 0.0, 1.0, 0, 0, 0, MovementBand.INSUFFICIENT_TIMING
+        )
+        val sorted = rates.sorted()
+        val medianRate = median(sorted)
+        val mad = median(sorted.map { abs(it - medianRate) }.sorted())
+        val abruptThreshold = maxOf(300.0, medianRate + 6.0 * mad)
+        val abrupt = rawRates.count { it > abruptThreshold }
+        val stationaryRatio = stationary.toDouble() / rates.size
+        val band = when {
+            stationaryRatio >= 0.90 || medianRate < 5.0 -> MovementBand.STATIONARY
+            medianRate < 40.0 -> MovementBand.SLOW
+            medianRate < 160.0 -> MovementBand.MODERATE
+            else -> MovementBand.FAST
+        }
+        return AxisMovementDynamics(
+            medianRate, percentile95(sorted), stationaryRatio,
+            reversals, abrupt, rates.size, band
+        )
+    }
+
     private fun analyzeAxis(values: List<Int>): AxisTransitionQuality {
         val steps = values.zipWithNext { a, b -> abs(b - a).toDouble() }.sorted()
         if (steps.isEmpty()) return AxisTransitionQuality(0.0, 0.0, 0.0, 0, 0.0, 0)
