@@ -25,6 +25,7 @@ class StickCalibrationOptimizationAdvisorTest {
         assertEquals("CENTER_OFFSET", finding.code)
         assertEquals(StickOptimizationPriority.REVIEW, finding.priority)
         assertTrue(finding.evidence.contains("اختبار واحد"))
+        assertTrue(finding.evidence.contains("LX: الوسيط=134.0؛ الانحراف=6.5؛ MAD=0.0؛ المدى=0"))
         assertTrue(finding.recommendation.contains("جلسات مستقلة"))
     }
 
