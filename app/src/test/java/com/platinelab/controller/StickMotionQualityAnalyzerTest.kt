@@ -105,4 +105,58 @@ class StickMotionQualityAnalyzerTest {
         assertNotNull(result)
         assertEquals(null, result!!.sampleTiming)
     }
+
+
+    private fun timedMovement(values: List<Int>, intervalMs: Long = 10L): List<DualSenseStickSample> =
+        values.mapIndexed { index, value ->
+            DualSenseStickSample(
+                leftX = value, leftY = 128, rightX = 128, rightY = 128,
+                capturedAtNanos = (index + 1) * intervalMs * 1_000_000L
+            )
+        }
+
+    @Test fun movementProtocolClassifiesStationaryAndKeepsAxesIndependent() {
+        val result = StickMotionQualityAnalyzer.analyzeMovementProtocol(timedMovement(List(100) { 128 }))
+        assertNotNull(result)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.STATIONARY, result!!.axes.getValue("LX").band)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.STATIONARY, result.axes.getValue("RY").band)
+        assertEquals(0.0, result.axes.getValue("LX").medianUnitsPerSecond, 0.0)
+        assertEquals(99, result.timedIntervalCount)
+    }
+
+    @Test fun movementProtocolSeparatesSlowAndFasterObservedMovementRates() {
+        val slow = timedMovement((0 until 100).map { 100 + it })
+        val faster = timedMovement((0 until 100).map { 20 + it * 2 })
+        val slowResult = StickMotionQualityAnalyzer.analyzeMovementProtocol(slow)!!
+        val fastResult = StickMotionQualityAnalyzer.analyzeMovementProtocol(faster)!!
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.SLOW, slowResult.axes.getValue("LX").band)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.MODERATE, fastResult.axes.getValue("LX").band)
+        assertEquals(0.0, slowResult.axes.getValue("LY").medianUnitsPerSecond, 0.0)
+        assertTrue(fastResult.axes.getValue("LX").medianUnitsPerSecond >
+            slowResult.axes.getValue("LX").medianUnitsPerSecond)
+    }
+
+    @Test fun movementProtocolCountsDirectionReversalsAndAbruptChanges() {
+        val values = List(100) { index ->
+            when {
+                index < 30 -> 80 + index
+                index < 60 -> 110 - (index - 30)
+                else -> if (index % 2 == 0) 150 else 80
+            }
+        }
+        val axis = StickMotionQualityAnalyzer.analyzeMovementProtocol(timedMovement(values))!!
+            .axes.getValue("LX")
+        assertTrue(axis.directionReversalCount >= 1)
+        assertTrue(axis.abruptChangeCount >= 1)
+    }
+
+    @Test fun movementProtocolRequiresEnoughValidTimestampsForRateBands() {
+        val data = (0 until 100).map { index ->
+            DualSenseStickSample(100 + index, 128, 128, 128, 0L)
+        }
+        val result = StickMotionQualityAnalyzer.analyzeMovementProtocol(data)!!
+        assertEquals(0, result.timedIntervalCount)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.INSUFFICIENT_TIMING,
+            result.axes.getValue("LX").band)
+    }
 }
