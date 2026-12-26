@@ -855,6 +855,7 @@ class AndroidHidBridge(
                         put("noiseImprovement", axis.noiseImprovement)
                         put("beforeRange", axis.beforeRange)
                         put("afterRange", axis.afterRange)
+                        put("status", axis.status.name)
                     })
                 }
             })
