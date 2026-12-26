@@ -21,6 +21,8 @@ class StickReturnRepeatabilityAnalyzerTest {
         )
         assertEquals(StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES, result.status)
         assertEquals(2, result.validCycles)
+        org.junit.Assert.assertTrue(result.explanation.contains("الصالح: 2"))
+        org.junit.Assert.assertTrue(result.explanation.contains("المستبعد: 1 من أصل 3"))
     }
 
     @Test fun classifiesFourConsistentAndOneIntermittentOffset() {
