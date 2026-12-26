@@ -49,7 +49,7 @@ object StickTransientDriftRepeatabilityAnalyzer {
                 affected == 1 -> TransientDriftRepeatabilityStatus.ISOLATED_OFFSET
                 else -> TransientDriftRepeatabilityStatus.NO_REPEATED_OFFSET
             }
-            axis to AxisTransientDriftRepeatability(distinct.size, affected, status)
+            AxisTransientDriftRepeatability(distinct.size, affected, status)
         }
         return StickTransientDriftRepeatabilityAdvice(
             distinct.size,
