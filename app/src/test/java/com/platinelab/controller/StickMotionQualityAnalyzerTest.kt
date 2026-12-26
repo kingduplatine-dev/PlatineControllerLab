@@ -77,7 +77,7 @@ class StickMotionQualityAnalyzerTest {
 
     @Test fun detectsLongHostSideReportGapsRelativeToCaptureCadence() {
         val timed = (0 until 100).map { i ->
-            val elapsedMs = if (i < 50) i * 10L else 500L + (i - 50) * 10L + 80L
+            val elapsedMs = if (i < 50) (i + 1) * 10L else 500L + (i - 49) * 10L + 80L
             DualSenseStickSample(128, 128, 128, 128, elapsedMs * 1_000_000L)
         }
         val result = StickMotionQualityAnalyzer.analyze(timed)
@@ -90,7 +90,7 @@ class StickMotionQualityAnalyzerTest {
 
     @Test fun countsInvalidHostTimestampsWithoutTreatingThemAsLongGaps() {
         val timed = (0 until 100).map { i ->
-            val timestamp = if (i == 30) 0L else (i + if (i > 30) 1 else 0) * 10_000_000L
+            val timestamp = if (i == 30) 0L else (i + 1) * 10_000_000L
             DualSenseStickSample(128, 128, 128, 128, timestamp)
         }
         val result = StickMotionQualityAnalyzer.analyze(timed)
