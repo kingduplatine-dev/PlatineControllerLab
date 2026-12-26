@@ -761,8 +761,9 @@ class AndroidHidBridge(
             ) && advice != null) {
             lastCompletedCenterAdvice = advice
             lastCompletedCenterControllerKey = controllerBaselineKey()
-            if (advice.status == StickAdviceStatus.CENTERED ||
-                advice.status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET) {
+            if ((advice.status == StickAdviceStatus.CENTERED ||
+                advice.status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET) &&
+                advice.confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE) {
                 recordCenterOffsetCapture(stickSessionCaptureStartedAtEpochMs, advice)
             }
         }
