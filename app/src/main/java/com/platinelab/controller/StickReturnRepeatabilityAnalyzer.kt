@@ -41,16 +41,29 @@ object StickReturnRepeatabilityAnalyzer {
         // return analyzer. A persisted/corrupted partial result must not count
         // toward the three independent cycles required for a repeatability claim.
         val valid = cycles.filter { cycle ->
-            (cycle.status == StickReturnStatus.CONSISTENT_RETURN ||
-                cycle.status == StickReturnStatus.RETURN_OFFSET_DETECTED) &&
+            val eligibleStatus = cycle.status == StickReturnStatus.CONSISTENT_RETURN ||
+                cycle.status == StickReturnStatus.RETURN_OFFSET_DETECTED
+            val completeCapture =
                 cycle.sampleCountBaseline >= StickReturnAnalyzer.MIN_SAMPLES &&
-                cycle.sampleCountReturn >= StickReturnAnalyzer.MIN_SAMPLES &&
-                axisNames.all { axis ->
-                    val result = cycle.axes[axis] ?: return@all false
-                    result.baselineMedian.isFinite() &&
-                        result.returnMedian.isFinite() &&
-                        result.delta.isFinite()
-                }
+                    cycle.sampleCountReturn >= StickReturnAnalyzer.MIN_SAMPLES
+            val validAxes = axisNames.all { axis ->
+                val result = cycle.axes[axis] ?: return@all false
+                result.baselineMedian.isFinite() &&
+                    result.returnMedian.isFinite() &&
+                    result.delta.isFinite() &&
+                    result.baselineMedian in 0.0..255.0 &&
+                    result.returnMedian in 0.0..255.0 &&
+                    abs(result.delta - (result.returnMedian - result.baselineMedian)) <= 0.001
+            }
+            val hasOffset = validAxes && axisNames.any { axis ->
+                abs(cycle.axes.getValue(axis).delta) >= OFFSET_THRESHOLD
+            }
+            val statusMatchesMeasurements = when (cycle.status) {
+                StickReturnStatus.CONSISTENT_RETURN -> !hasOffset
+                StickReturnStatus.RETURN_OFFSET_DETECTED -> hasOffset
+                else -> false
+            }
+            eligibleStatus && completeCapture && validAxes && statusMatchesMeasurements
         }
         if (valid.size < MIN_VALID_CYCLES) {
             return StickReturnRepeatabilityResult(
