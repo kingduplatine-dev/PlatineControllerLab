@@ -98,4 +98,24 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(finding.recommendation.contains("لا تنفذ معايرة تلقائية"))
         assertTrue(advice.readOnly)
     }
+
+    @Test fun recurringTransientOffsetIsAReviewFindingNotAnAutomaticWrite() {
+        val repeatability = StickTransientDriftRepeatabilityAdvice(
+            captureCount = 3,
+            axes = mapOf(
+                "LX" to AxisTransientDriftRepeatability(3, 2, TransientDriftRepeatabilityStatus.REPEATED_OFFSET),
+                "LY" to AxisTransientDriftRepeatability(3, 0, TransientDriftRepeatabilityStatus.NO_REPEATED_OFFSET)
+            ),
+            explanation = "test"
+        )
+        val advice = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, transientDriftRepeatability = repeatability
+        )
+        val finding = advice.findings.single()
+        assertEquals("REPEATED_TRANSIENT_CENTER_OFFSET", finding.code)
+        assertEquals(listOf("LX"), finding.axes)
+        assertEquals(StickOptimizationPriority.REVIEW, finding.priority)
+        assertTrue(finding.recommendation.contains("لا يثبت وحده تلف المستشعر"))
+        assertTrue(advice.readOnly)
+    }
 }
