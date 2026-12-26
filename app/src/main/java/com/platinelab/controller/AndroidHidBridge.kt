@@ -748,7 +748,13 @@ class AndroidHidBridge(
             if (elapsed >= captureDurationMs) stickDiagnosticActive = false
         }
         val advice = StickCalibrationAdvisor.analyze(snapshot)
-        if (elapsed >= 5_000L && advice != null) {
+        // Motion captures last eight seconds and must never replace the saved
+        // stationary-center result, even after the capture has completed.
+        if (StickDiagnosticCapturePolicy.shouldStoreCenterAdvice(
+                isMotionCapture = captureDurationMs > 5_000L,
+                elapsedMs = elapsed,
+                hasAdvice = advice != null
+            ) && advice != null) {
             lastCompletedCenterAdvice = advice
             lastCompletedCenterControllerKey = controllerBaselineKey()
         }
