@@ -23,7 +23,11 @@ data class StickSampleTimingQuality(
     val intervalCount: Int,
     val medianIntervalMs: Double,
     val p95IntervalMs: Double,
-    val medianAbsoluteDeviationMs: Double
+    val medianAbsoluteDeviationMs: Double,
+    val maxIntervalMs: Double = 0.0,
+    val longGapCount: Int = 0,
+    val invalidIntervalCount: Int = 0,
+    val jitterPercent: Double = 0.0
 )
 
 data class StickMotionQualityAdvice(
@@ -120,18 +124,30 @@ object StickMotionQualityAnalyzer {
      * Missing/non-monotonic timestamps are excluded.
      */
     private fun analyzeTiming(samples: List<DualSenseStickSample>): StickSampleTimingQuality? {
+        var invalidIntervals = 0
         val intervalsMs = samples.zipWithNext { first, second ->
             if (first.capturedAtNanos > 0L && second.capturedAtNanos > first.capturedAtNanos) {
                 (second.capturedAtNanos - first.capturedAtNanos) / 1_000_000.0
-            } else null
+            } else {
+                invalidIntervals++
+                null
+            }
         }.filterNotNull().sorted()
         if (intervalsMs.isEmpty()) return null
         val center = median(intervalsMs)
+        val mad = median(intervalsMs.map { abs(it - center) }.sorted())
+        // Long gaps are relative to this capture's own host-side cadence.
+        // They do not prove a dropped controller report or controller latency.
+        val longGapThreshold = center * 2.5
         return StickSampleTimingQuality(
             intervalCount = intervalsMs.size,
             medianIntervalMs = center,
             p95IntervalMs = percentile95(intervalsMs),
-            medianAbsoluteDeviationMs = median(intervalsMs.map { abs(it - center) }.sorted())
+            medianAbsoluteDeviationMs = mad,
+            maxIntervalMs = intervalsMs.last(),
+            longGapCount = intervalsMs.count { it > longGapThreshold },
+            invalidIntervalCount = invalidIntervals,
+            jitterPercent = if (center > 0.0) mad / center * 100.0 else 0.0
         )
     }
 
