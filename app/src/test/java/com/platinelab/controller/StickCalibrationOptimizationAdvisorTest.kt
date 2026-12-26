@@ -28,6 +28,20 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(finding.recommendation.contains("جلسات مستقلة"))
     }
 
+    @Test fun repeatedStationaryCenterOffsetIsReviewOnly() {
+        val repeatability = StickCenterOffsetRepeatabilityAnalyzer.analyze(listOf(
+            CenterOffsetCapture(1, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(134, 127, 128, 127) })!!),
+            CenterOffsetCapture(2, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(135, 127, 128, 127) })!!),
+            CenterOffsetCapture(3, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(128, 127, 128, 127) })!!)
+        ))
+        val advice = StickCalibrationOptimizationAdvisor.analyze(null, null, null, centerRepeatability = repeatability)
+        val finding = advice.findings.single()
+        assertEquals("REPEATED_STATIONARY_CENTER_OFFSET", finding.code)
+        assertEquals(listOf("LX"), finding.axes)
+        assertEquals(StickOptimizationPriority.REVIEW, finding.priority)
+        assertTrue(finding.recommendation.contains("لا تُعدّل القيم تلقائيًا"))
+        assertTrue(advice.readOnly)
+    }
     @Test fun incompleteSweepMeansRecaptureNotHardwareFailure() {
         val f = StickCalibrationOptimizationAdvisor.analyze(sweep(StickSweepStatus.INCOMPLETE_SWEEP), null, null).findings.single()
         assertEquals("INCOMPLETE_RANGE_CAPTURE", f.code)
