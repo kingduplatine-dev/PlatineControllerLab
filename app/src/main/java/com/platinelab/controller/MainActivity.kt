@@ -140,7 +140,7 @@ class MainActivity : Activity() {
                   try {
                     const data = JSON.parse(window.AndroidHidBridge.compareStickCenterToBaseline());
                     if (!data.success) { result.textContent = data.message; return; }
-                    result.textContent = 'مقارنة المركز قبل/بعد: ' + data.status +
+                    result.textContent = 'مقارنة المركز قبل/بعد: ' + labelStatus(data.status) +
                       '\\nمحاور تحسنت: ' + data.improvedAxes +
                       ' | ثابتة/متعارضة: ' + data.unchangedAxes +
                       ' | تراجعت: ' + data.regressedAxes + ' | متضاربة المؤشرات: ' + data.mixedAxes + '\\n' + data.explanation;
@@ -244,7 +244,7 @@ class MainActivity : Activity() {
                       result.textContent = 'قياس ما بعد الرجوع... العينات: ' + data.sampleCount;
                       if (data.complete) {
                         clearInterval(timer);
-                        result.textContent = 'نتيجة اختبار الرجوع: ' + data.status + '\\nالعينات قبل الحركة: ' + data.baselineSamples +
+                        result.textContent = 'نتيجة اختبار الرجوع: ' + labelStatus(data.status) + '\\nالعينات قبل الحركة: ' + data.baselineSamples +
                           '\\nالعينات بعد الرجوع: ' + data.returnSamples + '\\n' + data.explanation;
                         if (data.axes) {
                           for (const axis of ['LX','LY','RX','RY']) {
@@ -284,7 +284,7 @@ class MainActivity : Activity() {
                           const coverage = data.angularCoverage[side];
                           if (coverage) result.textContent += '\\n' + (side === 'left' ? 'العصا اليسرى' : 'العصا اليمنى') +
                             ' — التغطية الزاوية: ' + coverage.coveredSectors + '/' + coverage.sectorCount +
-                            ' (' + Number(coverage.coveragePercent).toFixed(1) + '%)، الحالة: ' + coverage.status +
+                            ' (' + Number(coverage.coveragePercent).toFixed(1) + '%)، الحالة: ' + labelStatus(coverage.status) +
                             (coverage.missingSectors.length ? '\\nقطاعات غير مغطاة: ' + coverage.missingSectors.join(', ') : '');
                         }
                       } else {
@@ -451,6 +451,37 @@ class MainActivity : Activity() {
                         const advice = data.optimizationAdvice;
                         result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + advice.findingCount + ' ملاحظات';
                         if (advice.findings && advice.findings.length) {
+                          const statusLabels = {
+                            INSUFFICIENT_DATA: 'بيانات غير كافية',
+                            MOVEMENT_DETECTED: 'تم رصد حركة أثناء اختبار الثبات',
+                            EXCESSIVE_NOISE: 'ضوضاء أو تذبذب مرتفع',
+                            CENTERED: 'المركز ضمن النطاق المتوقع',
+                            POSSIBLE_CENTER_OFFSET: 'احتمال انحراف مركز العصا',
+                            INSUFFICIENT_CYCLES: 'دورات غير كافية',
+                            REPEATABLE: 'رجوع متكرر ومتقارب',
+                            INTERMITTENT_OFFSET: 'انحراف متقطع عند الرجوع',
+                            REPEATED_OFFSET: 'انحراف متكرر عند الرجوع',
+                            UNSTABLE_BASELINE: 'خط الأساس غير مستقر',
+                            UNSTABLE_RETURN: 'الرجوع غير مستقر',
+                            RETURN_OFFSET_DETECTED: 'تم رصد فرق بعد الرجوع',
+                            CONSISTENT_RETURN: 'رجوع متقارب إلى المركز',
+                            INCOMPLETE_SWEEP: 'مسح المدى غير مكتمل',
+                            ASYMMETRIC_SWEEP: 'المدى غير متماثل',
+                            BALANCED_SWEEP: 'المدى متوازن',
+                            CENTER_ONLY: 'العصا بقيت قرب المركز',
+                            INCOMPLETE_ANGULAR_COVERAGE: 'التغطية الزاوية غير مكتملة',
+                            ANGULAR_GAPS: 'توجد قطاعات زاوية ناقصة',
+                            FULL_ANGULAR_COVERAGE: 'التغطية الزاوية مكتملة',
+                            NO_SIGNIFICANT_MOVEMENT: 'لم تُرصد حركة كافية للتحليل',
+                            REGULAR_TRANSITIONS: 'انتقالات القراءات منتظمة في هذه العينة',
+                            IRREGULAR_TRANSITIONS: 'انتقالات القراءات غير منتظمة في هذه العينة',
+                            INCOMPARABLE: 'لا يمكن إجراء مقارنة موثوقة',
+                            IMPROVED: 'تحسن مقارنة بخط الأساس',
+                            UNCHANGED: 'لا يوجد تغير واضح',
+                            REGRESSED: 'تراجع مقارنة بخط الأساس',
+                            MIXED: 'نتائج مختلطة بين المحاور أو المؤشرات'
+                          };
+                          const labelStatus = value => statusLabels[value] || value;
                           const findingLabels = {
                             CENTER_OFFSET: 'احتمال انحراف مركز العصا',
                             CENTER_CAPTURE_NOT_TRUSTWORTHY: 'اختبار المركز غير موثوق',
@@ -516,7 +547,7 @@ class MainActivity : Activity() {
                   const timer = setInterval(function () {
                     try {
                       const data = JSON.parse(window.AndroidHidBridge.getStickDiagnostic());
-                      result.textContent = 'العينات: ' + data.sampleCount + '\nالحالة: ' + data.status + '\nموثوقية القياس: ' + (data.confidence * 100).toFixed(1) + '%\n' + data.explanation;
+                      result.textContent = 'العينات: ' + data.sampleCount + '\nالحالة: ' + labelStatus(data.status) + '\nموثوقية القياس: ' + (data.confidence * 100).toFixed(1) + '%\n' + data.explanation;
                       if (data.axes) {
                         for (const axis of ['LX','LY','RX','RY']) {
                           const a = data.axes[axis];
