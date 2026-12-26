@@ -28,6 +28,39 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(finding.recommendation.contains("جلسات مستقلة"))
     }
 
+    @Test fun noisyOrMovingAxisDoesNotDiscardTrustworthyCenterEvidenceOnOtherAxes() {
+        val stableOffset = AxisCalibrationEstimate(134.0, 6.5, 0.0, 134, 134)
+        val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
+        val moving = AxisCalibrationEstimate(128.0, 0.5, 0.0, 100, 156)
+        val noisy = AxisCalibrationEstimate(128.0, 0.5, 3.0, 124, 132)
+        val center = StickCalibrationAdvice(
+            StickAdviceStatus.MOVEMENT_DETECTED, 120,
+            stableOffset, moving, centered, noisy, 0.0, "one or more axes unstable"
+        )
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, center = center
+        ).findings
+        val offset = findings.single { it.code == "CENTER_OFFSET" }
+        val invalid = findings.single { it.code == "CENTER_CAPTURE_NOT_TRUSTWORTHY" }
+        assertEquals(listOf("LX"), offset.axes)
+        assertEquals(listOf("LY", "RY"), invalid.axes)
+        assertEquals(StickOptimizationPriority.REVIEW, offset.priority)
+    }
+
+    @Test fun unstableAxesAreNotIncludedInCenterOffsetEvidence() {
+        val movingOffset = AxisCalibrationEstimate(140.0, 12.5, 0.0, 100, 180)
+        val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
+        val center = StickCalibrationAdvice(
+            StickAdviceStatus.MOVEMENT_DETECTED, 120,
+            movingOffset, centered, centered, centered, 0.0, "movement"
+        )
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, center = center
+        ).findings
+        assertTrue(findings.none { it.code == "CENTER_OFFSET" })
+        assertEquals(listOf("LX"), findings.single().axes)
+    }
+
     @Test fun repeatedStationaryCenterOffsetIsReviewOnly() {
         val repeatability = StickCenterOffsetRepeatabilityAnalyzer.analyze(listOf(
             CenterOffsetCapture(1, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(134, 127, 128, 127) })!!),
