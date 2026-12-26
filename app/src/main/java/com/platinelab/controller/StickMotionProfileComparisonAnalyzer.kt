@@ -9,7 +9,11 @@ data class StickMotionProfileAxis(
     val negativeReach: Double,
     val positiveReach: Double,
     val imbalancePercent: Double,
-    val span: Int
+    val span: Int,
+    val medianStep: Double = 0.0,
+    val p95Step: Double = 0.0,
+    val stepMad: Double = 0.0,
+    val spikeRatio: Double = 0.0
 )
 
 data class StickMotionProfileSnapshot(
@@ -27,7 +31,11 @@ data class StickMotionProfileAxisDelta(
     val negativeReachDelta: Double,
     val positiveReachDelta: Double,
     val imbalancePercentDelta: Double,
-    val spanDelta: Int
+    val spanDelta: Int,
+    val medianStepDelta: Double = 0.0,
+    val p95StepDelta: Double = 0.0,
+    val stepMadDelta: Double = 0.0,
+    val spikeRatioDelta: Double = 0.0
 )
 
 data class StickMotionProfileComparison(
@@ -67,10 +75,10 @@ object StickMotionProfileComparisonAnalyzer {
         val snapshot = StickMotionProfileSnapshot(
             sampleCount = minOf(range.sampleCount, angular.left.sampleCount, angular.right.sampleCount, motion.sampleCount),
             axes = mapOf(
-                "LX" to range.leftX.toProfileAxis(),
-                "LY" to range.leftY.toProfileAxis(),
-                "RX" to range.rightX.toProfileAxis(),
-                "RY" to range.rightY.toProfileAxis()
+                "LX" to range.leftX.toProfileAxis(motion.leftX),
+                "LY" to range.leftY.toProfileAxis(motion.leftY),
+                "RX" to range.rightX.toProfileAxis(motion.rightX),
+                "RY" to range.rightY.toProfileAxis(motion.rightY)
             ),
             leftCoveragePercent = angular.left.coverageRatio * 100.0,
             rightCoveragePercent = angular.right.coverageRatio * 100.0,
@@ -100,7 +108,11 @@ object StickMotionProfileComparisonAnalyzer {
                 negativeReachDelta = second.negativeReach - first.negativeReach,
                 positiveReachDelta = second.positiveReach - first.positiveReach,
                 imbalancePercentDelta = second.imbalancePercent - first.imbalancePercent,
-                spanDelta = second.span - first.span
+                spanDelta = second.span - first.span,
+                medianStepDelta = second.medianStep - first.medianStep,
+                p95StepDelta = second.p95Step - first.p95Step,
+                stepMadDelta = second.stepMad - first.stepMad,
+                spikeRatioDelta = second.spikeRatio - first.spikeRatio
             )
         }
         return StickMotionProfileComparison(
@@ -130,7 +142,11 @@ object StickMotionProfileComparisonAnalyzer {
             axis.negativeReach.isFinite() && axis.negativeReach in 0.0..127.5 &&
                 axis.positiveReach.isFinite() && axis.positiveReach in 0.0..127.5 &&
                 axis.imbalancePercent.isFinite() && axis.imbalancePercent in 0.0..100.0 &&
-                axis.span in 0..255
+                axis.span in 0..255 &&
+                axis.medianStep.isFinite() && axis.medianStep in 0.0..255.0 &&
+                axis.p95Step.isFinite() && axis.p95Step in axis.medianStep..255.0 &&
+                axis.stepMad.isFinite() && axis.stepMad in 0.0..255.0 &&
+                axis.spikeRatio.isFinite() && axis.spikeRatio in 0.0..1.0
         }
     }
 
@@ -154,10 +170,14 @@ object StickMotionProfileComparisonAnalyzer {
             value.status != StickAngularCoverageStatus.INCOMPLETE_ANGULAR_COVERAGE &&
             value.coveredSectorCount >= StickAngularCoverageAnalyzer.MIN_COVERED_SECTORS
 
-    private fun StickSweepAxisRange.toProfileAxis() = StickMotionProfileAxis(
+    private fun StickSweepAxisRange.toProfileAxis(motion: AxisTransitionQuality) = StickMotionProfileAxis(
         negativeReach = negativeReach,
         positiveReach = positiveReach,
         imbalancePercent = imbalanceRatio * 100.0,
-        span = span
+        span = span,
+        medianStep = motion.medianStep,
+        p95Step = motion.p95Step,
+        stepMad = motion.medianAbsoluteDeviation,
+        spikeRatio = motion.spikeRatio
     )
 }
