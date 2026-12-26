@@ -48,7 +48,7 @@ class StickTransientDriftAnalyzerTest {
     }
 
     @Test fun requiresEnoughStableCenterWindows() {
-        val few = capture().take(40)
+        val few = capture().take(60)
         val result = StickTransientDriftAnalyzer.analyze(few)
         assertNotNull(result)
         assertEquals(TransientDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
