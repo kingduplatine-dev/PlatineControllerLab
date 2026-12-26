@@ -26,6 +26,14 @@ class StickCenterOffsetRepeatabilityAnalyzerTest {
         assertEquals(2, result.axes.getValue("LX").validCaptureCount)
     }
 
+    @Test fun lowConfidenceCapturesDoNotCountAsValidEvidence() {
+        val weak = capture(3, 3.0).copy(advice = capture(3, 3.0).advice.copy(confidence = 0.2))
+        val result = StickCenterOffsetRepeatabilityAnalyzer.analyze(
+            listOf(capture(1, 3.0), capture(2, 3.0), weak)
+        )
+        assertEquals(2, result.axes.getValue("LX").validCaptureCount)
+        assertEquals(CenterOffsetRepeatabilityStatus.INSUFFICIENT_CAPTURES, result.axes.getValue("LX").status)
+    }
     @Test fun repeatedSameDirectionOffsetIsDetectedPerAxis() {
         val result = StickCenterOffsetRepeatabilityAnalyzer.analyze(
             listOf(capture(1, 3.0), capture(2, 4.0), capture(3, 0.0))
