@@ -588,6 +588,25 @@ class AndroidHidBridge(
                     }
                 })
             } } ?: JSONObject.NULL)
+
+            val sessionDrift = if (elapsed >= StickSessionDriftAnalyzer.MIN_DURATION_MS) StickSessionDriftAnalyzer.analyze(snapshot) else null
+            put("sessionDrift", sessionDrift?.let { advice -> JSONObject().apply {
+                put("durationMs", advice.durationMs)
+                put("sampleCount", advice.sampleCount)
+                put("invalidTimestampIntervalCount", advice.invalidTimestampIntervalCount)
+                put("explanation", advice.explanation)
+                put("axes", JSONObject().apply {
+                    advice.axes.forEach { (name, axis) ->
+                        put(name, JSONObject().apply {
+                            put("startMedian", axis.startMedian)
+                            put("endMedian", axis.endMedian)
+                            put("delta", axis.delta)
+                            put("sampleCount", axis.sampleCount)
+                            put("status", axis.status.name)
+                        })
+                    }
+                })
+            } } ?: JSONObject.NULL)
             put("transientDrift", transientDrift?.let { advice -> JSONObject().apply {
                 put("sampleCount", advice.sampleCount)
                 put("medianReportIntervalMs", advice.medianReportIntervalMs)
@@ -629,7 +648,8 @@ class AndroidHidBridge(
                     returnRepeatability = returnAdvice,
                     profileComparison = profileComparison,
                     transientDrift = transientDrift,
-                    transientDriftRepeatability = transientRepeatability
+                    transientDriftRepeatability = transientRepeatability,
+                    sessionDrift = sessionDrift
                 )
             ))
             put("explanation", when {
