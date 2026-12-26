@@ -8,7 +8,7 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 
 /** Evidence-based read-only guidance. No score and no controller writes. */
 object StickCalibrationOptimizationAdvisor {
-    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null): StickOptimizationAdvice {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
         if (center != null) when (center.status) {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
@@ -81,6 +81,33 @@ object StickCalibrationOptimizationAdvisor {
                         "$axis: نوافذ شاذة=${value.outlierWindowCount}/${value.stableWindowCount}؛ أقصى فرق=${value.maximumDeviation}؛ نوافذ مستبعدة زمنيًا=${value.timingExcludedWindowCount}"
                     }.joinToString(" | "),
                     "أعد اختبار الثبات قرب المركز عدة مرات، وتحقق من انتظام وصول تقارير USB. لا تنفذ معايرة تلقائية اعتمادًا على هذا المؤشر وحده."
+                )
+            }
+        }
+        if (transientDriftRepeatability != null) {
+            val repeated = transientDriftRepeatability.axes.filterValues {
+                it.status == TransientDriftRepeatabilityStatus.REPEATED_OFFSET
+            }
+            val isolated = transientDriftRepeatability.axes.filterValues {
+                it.status == TransientDriftRepeatabilityStatus.ISOLATED_OFFSET
+            }
+            if (repeated.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "REPEATED_TRANSIENT_CENTER_OFFSET", StickOptimizationPriority.REVIEW,
+                    repeated.keys.sorted(),
+                    repeated.toSortedMap().map { (axis, value) ->
+                        "$axis: ظهر المؤشر في ${value.affectedCaptureCount} من ${value.captureCount} اختبارات مستقلة"
+                    }.joinToString(" | "),
+                    "تكرر الانحراف المتقطع على المحور نفسه عبر اختبارات مستقلة. أعد اختبار المركز الثابت والرجوع، وافحص ثبات اليد ميكانيكيًا قبل أي تعديل. هذا لا يثبت وحده تلف المستشعر."
+                )
+            } else if (isolated.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "ISOLATED_TRANSIENT_CENTER_OFFSET", StickOptimizationPriority.INFO,
+                    isolated.keys.sorted(),
+                    isolated.toSortedMap().map { (axis, value) ->
+                        "$axis: ظهر مرة واحدة من ${value.captureCount} اختبارات"
+                    }.joinToString(" | "),
+                    "المؤشر ظهر في اختبار واحد فقط حتى الآن؛ أعد القياس في جلسات مستقلة قبل اتخاذ أي قرار معايرة."
                 )
             }
         }
