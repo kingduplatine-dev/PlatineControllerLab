@@ -102,7 +102,12 @@ class StickCalibrationOptimizationAdvisorTest {
         val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
             StickReturnAxisResult(127.0, if (name == "LX") 127.0 + delta else 127.0, if (name == "LX") delta else 0.0)
         }
-        return StickReturnResult(StickReturnStatus.RETURN_OFFSET_DETECTED, 90, 90, axes, "offset")
+        val status = if (kotlin.math.abs(delta) >= StickReturnAnalyzer.RETURN_DELTA_THRESHOLD) {
+            StickReturnStatus.RETURN_OFFSET_DETECTED
+        } else {
+            StickReturnStatus.CONSISTENT_RETURN
+        }
+        return StickReturnResult(status, 90, 90, axes, "offset")
     }
 
     @Test fun repeatedSameAxisReturnOffsetBecomesActionableFinding() {
