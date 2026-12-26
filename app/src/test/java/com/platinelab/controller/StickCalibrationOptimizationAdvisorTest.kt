@@ -10,6 +10,24 @@ class StickCalibrationOptimizationAdvisorTest {
         StickSweepRangeAdvice(left, 120, axis(), axis(), axis(), axis(), left, right, "test")
     private fun coverage(status: StickAngularCoverageStatus) = StickAngularCoverage(status, 120, 100, if (status == StickAngularCoverageStatus.FULL_ANGULAR_COVERAGE) 16 else 8, 16, 0.5, List(16) { if (it < 8) 3 else 0 }, (8..15).toList())
 
+
+    @Test fun singleStableCenterOffsetRemainsReviewUntilIndependentCapturesConfirmIt() {
+        val axis = AxisCalibrationEstimate(134.0, 6.5, 0.0, 134, 134)
+        val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
+        val center = StickCalibrationAdvice(
+            StickAdviceStatus.POSSIBLE_CENTER_OFFSET, 120,
+            axis, centered, centered, centered, 1.0, "stable single capture"
+        )
+        assertTrue(center.centerCorrectionSuggested)
+        val finding = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, center = center
+        ).findings.single()
+        assertEquals("CENTER_OFFSET", finding.code)
+        assertEquals(StickOptimizationPriority.REVIEW, finding.priority)
+        assertTrue(finding.evidence.contains("اختبار واحد"))
+        assertTrue(finding.recommendation.contains("جلسات مستقلة"))
+    }
+
     @Test fun incompleteSweepMeansRecaptureNotHardwareFailure() {
         val f = StickCalibrationOptimizationAdvisor.analyze(sweep(StickSweepStatus.INCOMPLETE_SWEEP), null, null).findings.single()
         assertEquals("INCOMPLETE_RANGE_CAPTURE", f.code)
