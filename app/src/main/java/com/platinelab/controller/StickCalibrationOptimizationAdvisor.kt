@@ -30,7 +30,7 @@ object StickCalibrationOptimizationAdvisor {
                     "CENTER_OFFSET", StickOptimizationPriority.REVIEW, offsetAxes,
                     "اختبار واحد؛ اختبار ثبات؛ عينات=" + center.sampleCount +
                         "؛ تفاصيل المحاور=" + trustworthy.filter { it.first in offsetAxes }.sortedBy { it.first }.joinToString(" | ") { (axis, estimate) ->
-                            "$" + "{axis}: الوسيط=$" + "{estimate.median}؛ الانحراف=$" + "{estimate.offsetFromNominal}؛ MAD=$" + "{estimate.medianAbsoluteDeviation}؛ المدى=$" + "{estimate.range}"
+                            "${axis}: الوسيط=${estimate.median}؛ الانحراف=${estimate.offsetFromNominal}؛ MAD=${estimate.medianAbsoluteDeviation}؛ المدى=${estimate.range}"
                         } +
                         "؛ المحاور الصالحة=" + trustworthy.map { it.first }.joinToString(),
                     "ظهر انحراف في المحاور الصالحة إحصائيًا فقط. كرر اختبار الثبات في جلسات مستقلة وتأكد من تكرر الانحراف على المحور نفسه قبل التفكير في معايرة المركز."
