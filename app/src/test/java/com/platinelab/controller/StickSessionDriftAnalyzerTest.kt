@@ -32,6 +32,17 @@ class StickSessionDriftAnalyzerTest {
         assertEquals(SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT, result!!.axes.getValue("LX").status)
     }
 
+    @Test fun noisyFinalWindowDoesNotProducePersistentOrTransientShift() {
+        val noisy = samples(endOffset = 5).mapIndexed { index, sample ->
+            if (index in 240..269) {
+                sample.copy(leftX = if (index % 2 == 0) 118 else 138)
+            } else sample
+        }
+        val result = StickSessionDriftAnalyzer.analyze(noisy)
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
+    }
+
     @Test fun stableCaptureHasNoSessionShift() {
         val result = StickSessionDriftAnalyzer.analyze(samples())
         assertNotNull(result)
