@@ -166,7 +166,8 @@ class MainActivity : Activity() {
                             ' (فرق التحسن: ' + noiseDelta.toFixed(2) + ')' +
                             '\\n  مدى القراءات أثناء الثبات: ' + a.beforeRange +
                             ' ← ' + a.afterRange +
-                            ' (فرق التحسن: ' + rangeDelta + ')';
+                            ' (فرق التحسن: ' + rangeDelta + ')' +
+                            '\\n  التوصية: ' + (a.recommendation || 'أعد الاختبار قبل اتخاذ قرار.');
                         }
                       }
                     }
