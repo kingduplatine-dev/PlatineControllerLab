@@ -103,8 +103,8 @@ class StickCalibrationOptimizationAdvisorTest {
         val repeatability = StickTransientDriftRepeatabilityAdvice(
             captureCount = 3,
             axes = mapOf(
-                "LX" to AxisTransientDriftRepeatability(3, 2, TransientDriftRepeatabilityStatus.REPEATED_OFFSET),
-                "LY" to AxisTransientDriftRepeatability(3, 0, TransientDriftRepeatabilityStatus.NO_REPEATED_OFFSET)
+                "LX" to AxisTransientDriftRepeatability(3, 3, 2, TransientDriftRepeatabilityStatus.REPEATED_OFFSET),
+                "LY" to AxisTransientDriftRepeatability(3, 3, 0, TransientDriftRepeatabilityStatus.NO_REPEATED_OFFSET)
             ),
             explanation = "test"
         )
