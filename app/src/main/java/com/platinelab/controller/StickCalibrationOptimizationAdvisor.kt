@@ -10,17 +10,38 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 object StickCalibrationOptimizationAdvisor {
     fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null, sessionDrift: StickSessionDriftAdvice? = null, sessionDriftRepeatability: StickSessionDriftRepeatabilityAdvice? = null, centerRepeatability: StickCenterOffsetRepeatabilityAdvice? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
-        if (center != null) when (center.status) {
-            StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
-                val axes = listOf("LX" to center.leftX, "LY" to center.leftY, "RX" to center.rightX, "RY" to center.rightY)
-                    .filter { abs(it.second.offsetFromNominal) >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }.map { it.first }
-                findings += StickOptimizationFinding("CENTER_OFFSET", StickOptimizationPriority.REVIEW, axes,
-                    "اختبار واحد؛ عينات=" + center.sampleCount + "؛ الثقة=" + center.confidence + "؛ المحاور=" + axes.joinToString(),
-                    if (center.centerCorrectionSuggested) "جودة هذه القراءة جيدة، لكنها اختبار واحد فقط؛ كرر اختبار الثبات في جلسات مستقلة وتأكد من تكرر الانحراف على المحور نفسه قبل التفكير في معايرة المركز." else "أعد اختبار الثبات في جلسات مستقلة قبل أي تغيير؛ جودة القراءة الحالية غير كافية.")
+        if (center != null) {
+            val axisEstimates = listOf(
+                "LX" to center.leftX, "LY" to center.leftY,
+                "RX" to center.rightX, "RY" to center.rightY
+            )
+            // Judge each axis from its own stationary spread and noise. A bad
+            // capture on one stick must not erase trustworthy evidence on another.
+            val trustworthy = axisEstimates.filter { (_, estimate) ->
+                estimate.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
+                    estimate.medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
             }
-            StickAdviceStatus.MOVEMENT_DETECTED, StickAdviceStatus.EXCESSIVE_NOISE, StickAdviceStatus.INSUFFICIENT_DATA ->
-                findings += StickOptimizationFinding("CENTER_CAPTURE_NOT_TRUSTWORTHY", StickOptimizationPriority.REVIEW, emptyList(), center.explanation, "أعد اختبار الثبات واترك العصوين دون لمس.")
-            StickAdviceStatus.CENTERED -> Unit
+            val untrustworthy = axisEstimates.filterNot { it in trustworthy }.map { it.first }
+            val offsetAxes = trustworthy.filter {
+                abs(it.second.offsetFromNominal) >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD
+            }.map { it.first }
+            if (offsetAxes.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "CENTER_OFFSET", StickOptimizationPriority.REVIEW, offsetAxes,
+                    "اختبار ثبات؛ عينات=" + center.sampleCount +
+                        "؛ المحاور الصالحة=" + trustworthy.map { it.first }.joinToString() +
+                        "؛ المحاور ذات الانحراف=" + offsetAxes.joinToString(),
+                    "ظهر انحراف في المحاور الصالحة إحصائيًا فقط. كرر اختبار الثبات في جلسات مستقلة وتأكد من تكرر الانحراف على المحور نفسه قبل التفكير في معايرة المركز."
+                )
+            }
+            if (untrustworthy.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "CENTER_CAPTURE_NOT_TRUSTWORTHY", StickOptimizationPriority.REVIEW,
+                    untrustworthy,
+                    "بيانات غير كافية الثبات لهذه المحاور؛ " + untrustworthy.joinToString(),
+                    "أعد اختبار الثبات لهذه المحاور واترك العصوين دون لمس. لا تستخدم بياناتها لاتخاذ قرار معايرة."
+                )
+            }
         }
         if (centerRepeatability != null) {
             val repeated = centerRepeatability.axes.filterValues { it.status == CenterOffsetRepeatabilityStatus.REPEATED_OFFSET }
