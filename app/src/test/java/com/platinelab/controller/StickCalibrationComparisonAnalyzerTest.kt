@@ -125,8 +125,10 @@ class StickCalibrationComparisonAnalyzerTest {
         val afterSamples = List(120) { DualSenseStickSample(128, 127, 128, 127) }
         val before = StickCalibrationAdvisor.analyze(beforeSamples)
         val after = StickCalibrationAdvisor.analyze(afterSamples)
-        // The noisy capture is intentionally not eligible for comparison.
+        // Only the noisy LX axis is excluded; the other three stable axes remain comparable.
         val result = StickCalibrationComparisonAnalyzer.analyze(before, after)
-        assertEquals(CalibrationComparisonStatus.INCOMPARABLE, result.status)
+        assertEquals(CalibrationComparisonStatus.UNCHANGED, result.status)
+        assertEquals(listOf("LX"), result.excludedAxes)
+        assertEquals(setOf("LY", "RX", "RY"), result.axes.keys)
     }
 }
