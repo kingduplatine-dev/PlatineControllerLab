@@ -14,6 +14,7 @@ data class TransientDriftCapture(
 
 data class AxisTransientDriftRepeatability(
     val captureCount: Int,
+    val validCaptureCount: Int,
     val affectedCaptureCount: Int,
     val status: TransientDriftRepeatabilityStatus
 )
@@ -40,16 +41,21 @@ object StickTransientDriftRepeatabilityAnalyzer {
             .sortedBy { it.captureStartedAtEpochMs }
             .takeLast(MAX_CAPTURES)
         val axes = listOf("LX", "LY", "RX", "RY").associateWith { axis ->
+            val valid = distinct.count {
+                val axisStatus = it.advice.axes[axis]?.status
+                axisStatus == TransientDriftStatus.POSSIBLE_TRANSIENT_OFFSET ||
+                    axisStatus == TransientDriftStatus.NO_TRANSIENT_OFFSET
+            }
             val affected = distinct.count {
                 it.advice.axes[axis]?.status == TransientDriftStatus.POSSIBLE_TRANSIENT_OFFSET
             }
             val status = when {
-                distinct.size < MIN_CAPTURES -> TransientDriftRepeatabilityStatus.INSUFFICIENT_CAPTURES
+                valid < MIN_CAPTURES -> TransientDriftRepeatabilityStatus.INSUFFICIENT_CAPTURES
                 affected >= MIN_REPEATED_CAPTURES -> TransientDriftRepeatabilityStatus.REPEATED_OFFSET
                 affected == 1 -> TransientDriftRepeatabilityStatus.ISOLATED_OFFSET
                 else -> TransientDriftRepeatabilityStatus.NO_REPEATED_OFFSET
             }
-            AxisTransientDriftRepeatability(distinct.size, affected, status)
+            AxisTransientDriftRepeatability(distinct.size, valid, affected, status)
         }
         return StickTransientDriftRepeatabilityAdvice(
             distinct.size,
