@@ -36,9 +36,21 @@ object StickReturnRepeatabilityAnalyzer {
     const val OFFSET_THRESHOLD = StickReturnAnalyzer.RETURN_DELTA_THRESHOLD
 
     fun analyze(cycles: List<StickReturnResult>): StickReturnRepeatabilityResult {
-        val valid = cycles.filter {
-            it.status == StickReturnStatus.CONSISTENT_RETURN ||
-                it.status == StickReturnStatus.RETURN_OFFSET_DETECTED
+        val axisNames = listOf("LX", "LY", "RX", "RY")
+        // Only accept complete captures that could have been produced by the
+        // return analyzer. A persisted/corrupted partial result must not count
+        // toward the three independent cycles required for a repeatability claim.
+        val valid = cycles.filter { cycle ->
+            (cycle.status == StickReturnStatus.CONSISTENT_RETURN ||
+                cycle.status == StickReturnStatus.RETURN_OFFSET_DETECTED) &&
+                cycle.sampleCountBaseline >= StickReturnAnalyzer.MIN_SAMPLES &&
+                cycle.sampleCountReturn >= StickReturnAnalyzer.MIN_SAMPLES &&
+                axisNames.all { axis ->
+                    val result = cycle.axes[axis] ?: return@all false
+                    result.baselineMedian.isFinite() &&
+                        result.returnMedian.isFinite() &&
+                        result.delta.isFinite()
+                }
         }
         if (valid.size < MIN_VALID_CYCLES) {
             return StickReturnRepeatabilityResult(
@@ -48,7 +60,6 @@ object StickReturnRepeatabilityAnalyzer {
             )
         }
 
-        val axisNames = listOf("LX", "LY", "RX", "RY")
         val axisResults = axisNames.mapNotNull { axis ->
             val deltas = valid.mapNotNull { it.axes[axis]?.delta }
             if (deltas.size != valid.size) return@mapNotNull null
