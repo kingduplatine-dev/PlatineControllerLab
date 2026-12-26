@@ -110,7 +110,8 @@ object StickMotionQualityAnalyzer {
         val sampleCount: Int,
         val timedIntervalCount: Int,
         val axes: Map<String, AxisMovementDynamics>,
-        val explanation: String
+        val explanation: String,
+        val phaseMetrics: Map<String, Map<String, AxisMovementDynamics>> = emptyMap()
     )
 
     /**
@@ -137,9 +138,31 @@ object StickMotionQualityAnalyzer {
                 "تعذر تصنيف معدل الحركة بثقة: نحتاج إلى 30 فاصلاً زمنيًا صالحًا على الأقل. هذه المقاييس لا تمثل زمن استجابة اليد أو اللعبة."
             )
         }
+        val firstTimestamp = samples.firstOrNull { it.capturedAtNanos > 0L }?.capturedAtNanos ?: 0L
+        val phaseWindows = linkedMapOf(
+            "stationary" to (0L..1_000L),
+            "slow" to (1_000L..4_000L),
+            "fast" to (4_000L..8_000L)
+        )
+        val phases = phaseWindows.mapValues { (_, window) ->
+            axisValues.mapValues { (_, values) ->
+                val phaseSamples = samples.filter { sample ->
+                    sample.capturedAtNanos > 0L &&
+                        (sample.capturedAtNanos - firstTimestamp) / 1_000_000L in window
+                }
+                val phaseValues = when (values) {
+                    axisValues.getValue("LX") -> phaseSamples.map { it.leftX }
+                    axisValues.getValue("LY") -> phaseSamples.map { it.leftY }
+                    axisValues.getValue("RX") -> phaseSamples.map { it.rightX }
+                    else -> phaseSamples.map { it.rightY }
+                }
+                analyzeMovementAxis(phaseSamples, phaseValues)
+            }
+        }
         return StickMovementProtocolAdvice(
             samples.size, timedCount, axes,
-            "معدل الحركة محسوب من تغير القيم الخام مقسومًا على زمن وصول العينات في الهاتف. التصنيفات تصف سرعة الحركة المسجلة فقط، ولا تقيس تأخر اليد أو سرعة استجابتها داخل اللعبة."
+            "معدل الحركة محسوب من تغير القيم الخام مقسومًا على زمن وصول العينات في الهاتف. التصنيفات تصف سرعة الحركة المسجلة فقط، ولا تقيس تأخر اليد أو سرعة استجابتها داخل اللعبة.",
+            phases
         )
     }
 
