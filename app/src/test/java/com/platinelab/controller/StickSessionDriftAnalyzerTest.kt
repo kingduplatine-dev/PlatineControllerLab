@@ -23,6 +23,15 @@ class StickSessionDriftAnalyzerTest {
         assertEquals(SessionDriftStatus.NO_SESSION_SHIFT, result.axes.getValue("LY").status)
     }
 
+    @Test fun classifiesEndOnlyShortLivedShiftAsTransientNotPersistent() {
+        val moved = samples().mapIndexed { index, sample ->
+            if (index in 270..299) sample.copy(leftX = 134) else sample
+        }
+        val result = StickSessionDriftAnalyzer.analyze(moved)
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT, result!!.axes.getValue("LX").status)
+    }
+
     @Test fun stableCaptureHasNoSessionShift() {
         val result = StickSessionDriftAnalyzer.analyze(samples())
         assertNotNull(result)
