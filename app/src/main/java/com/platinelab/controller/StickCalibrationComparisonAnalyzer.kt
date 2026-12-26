@@ -47,7 +47,8 @@ data class StickCalibrationComparison(
     val regressedAxes: Int,
     val mixedAxes: Int,
     val axes: Map<String, CalibrationAxisComparison>,
-    val explanation: String
+    val explanation: String,
+    val excludedAxes: List<String> = emptyList()
 )
 
 /**
@@ -60,14 +61,6 @@ object StickCalibrationComparisonAnalyzer {
         before: StickCalibrationAdvice?,
         after: StickCalibrationAdvice?
     ): StickCalibrationComparison {
-        if (!isComparable(before) || !isComparable(after)) {
-            return StickCalibrationComparison(
-                CalibrationComparisonStatus.INCOMPARABLE, 0, 0, 0, 0, emptyMap(),
-                "لا يمكن المقارنة: يلزم تسجيلان ثابتان وكافيان دون حركة أو ضوضاء زائدة."
-            )
-        }
-        before!!
-        after!!
         val beforeAxes = mapOf(
             "LX" to before.leftX, "LY" to before.leftY,
             "RX" to before.rightX, "RY" to before.rightY
@@ -76,7 +69,19 @@ object StickCalibrationComparisonAnalyzer {
             "LX" to after.leftX, "LY" to after.leftY,
             "RX" to after.rightX, "RY" to after.rightY
         )
-        val comparisons = beforeAxes.mapValues { (name, first) ->
+        val eligibleAxes = beforeAxes.keys.filter { name ->
+            isAxisComparable(beforeAxes.getValue(name)) && isAxisComparable(afterAxes.getValue(name))
+        }
+        val excludedAxes = beforeAxes.keys.filterNot { it in eligibleAxes }.sorted()
+        if (eligibleAxes.isEmpty()) {
+            return StickCalibrationComparison(
+                CalibrationComparisonStatus.INCOMPARABLE, 0, 0, 0, 0, emptyMap(),
+                "لا توجد محاور صالحة للمقارنة؛ يجب أن يكون كل محور ثابتًا في التسجيلين.",
+                excludedAxes
+            )
+        }
+        val comparisons = eligibleAxes.associateWith { name ->
+            val first = beforeAxes.getValue(name)
             val second = afterAxes.getValue(name)
             CalibrationAxisComparison(
                 beforeAbsoluteOffset = abs(first.offsetFromNominal),
@@ -115,12 +120,12 @@ object StickCalibrationComparisonAnalyzer {
             CalibrationComparisonStatus.MIXED -> "النتائج متفاوتة بين المحاور أو بين مقاييس المحور نفسه؛ لا يمكن إعلان تحسن شامل. $counts"
             CalibrationComparisonStatus.INCOMPARABLE -> "التسجيلان غير صالحين للمقارنة. $counts"
         }
-        return StickCalibrationComparison(status, improved, unchanged, regressed, mixed, comparisons, explanation)
+        val exclusionNote = if (excludedAxes.isEmpty()) "" else
+            " المحاور المستبعدة لعدم ثباتها في أحد التسجيلين: ${excludedAxes.joinToString()}."
+        return StickCalibrationComparison(status, improved, unchanged, regressed, mixed, comparisons, explanation + exclusionNote, excludedAxes)
     }
 
-    private fun isComparable(advice: StickCalibrationAdvice?): Boolean =
-        advice != null &&
-            (advice.status == StickAdviceStatus.CENTERED ||
-                advice.status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET) &&
-            advice.sampleCount >= StickCalibrationAdvice.MIN_SAMPLES
+    private fun isAxisComparable(axis: AxisCalibrationEstimate): Boolean =
+        axis.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
+            axis.medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
 }
