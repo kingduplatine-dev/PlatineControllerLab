@@ -194,7 +194,7 @@ class StickMotionProfileComparisonAnalyzerTest {
     }
 
     @Test fun comparesPerAxisTransitionShapeMetrics() {
-        val before = validSnapshot(1000L)
+        val before = profile(lx = StickMotionProfileAxis(100.0, 98.0, 2.0, 198, 2.0, 4.0, 1.0, 0.02), capturedAt = 1000L)
         val after = before.copy(captureStartedAtEpochMs = 2000L, axes = before.axes.mapValues { (_, axis) -> axis.copy(medianStep = axis.medianStep + 1.5, p95Step = axis.p95Step + 2.0, stepMad = axis.stepMad + 0.5, spikeRatio = (axis.spikeRatio + 0.01).coerceAtMost(1.0)) })
         val delta = StickMotionProfileComparisonAnalyzer.compare(before, after)!!.axes.getValue("LX")
         assertEquals(1.5, delta.medianStepDelta, 0.0001)
