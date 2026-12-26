@@ -162,7 +162,7 @@ object StickMotionQualityAnalyzer {
             val rate = abs(delta) / seconds
             rates.add(rate)
             rawRates.add(rate)
-            if (abs(delta) <= 1) stationary++
+            if (delta == 0) stationary++
             val direction = when {
                 delta > 1 -> 1
                 delta < -1 -> -1
