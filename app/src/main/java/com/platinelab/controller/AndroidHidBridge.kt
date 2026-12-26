@@ -461,6 +461,7 @@ class AndroidHidBridge(
         val rangeAdvice = StickSweepRangeAnalyzer.analyze(snapshot)
         val angularAdvice = StickAngularCoverageAnalyzer.analyze(snapshot)
         val motionQuality = StickMotionQualityAnalyzer.analyze(snapshot)
+        val movementProtocol = StickMotionQualityAnalyzer.analyzeMovementProtocol(snapshot)
         val motionProfile = StickMotionProfileComparisonAnalyzer.createSnapshot(
             rangeAdvice, angularAdvice, motionQuality, stickMotionCaptureStartedAtEpochMs
         )
@@ -509,6 +510,24 @@ class AndroidHidBridge(
                     put("RY", transitionQualityJson(motionQuality.rightY))
                 })
             })
+            put("movementProtocol", movementProtocol?.let { protocol -> JSONObject().apply {
+                put("sampleCount", protocol.sampleCount)
+                put("timedIntervalCount", protocol.timedIntervalCount)
+                put("explanation", protocol.explanation)
+                put("axes", JSONObject().apply {
+                    protocol.axes.forEach { (name, axis) ->
+                        put(name, JSONObject().apply {
+                            put("medianUnitsPerSecond", axis.medianUnitsPerSecond)
+                            put("p95UnitsPerSecond", axis.p95UnitsPerSecond)
+                            put("stationaryRatio", axis.stationaryRatio)
+                            put("directionReversalCount", axis.directionReversalCount)
+                            put("abruptChangeCount", axis.abruptChangeCount)
+                            put("validIntervalCount", axis.validIntervalCount)
+                            put("band", axis.band.name)
+                        })
+                    }
+                })
+            } } ?: JSONObject.NULL)
             val currentControllerKey = controllerBaselineKey()
             val returnAdvice = synchronized(completedStickReturnCycles) {
                 if (currentControllerKey == null || completedStickReturnControllerKey != currentControllerKey ||
