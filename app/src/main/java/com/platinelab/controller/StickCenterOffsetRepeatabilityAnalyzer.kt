@@ -31,8 +31,8 @@ data class StickCenterOffsetRepeatabilityAdvice(
 )
 
 /**
- * Evaluates independent stationary center captures. A capture is valid only
- * when the complete capture is classified CENTERED or POSSIBLE_CENTER_OFFSET.
+ * Evaluates independent stationary center captures independently per axis.
+ * A noisy or moving axis does not invalidate stable axes from the same capture.
  * This is read-only evidence, not proof of a hardware fault.
  */
 object StickCenterOffsetRepeatabilityAnalyzer {
@@ -46,14 +46,13 @@ object StickCenterOffsetRepeatabilityAnalyzer {
             .distinctBy { it.captureStartedAtEpochMs }
             .sortedBy { it.captureStartedAtEpochMs }
             .takeLast(MAX_CAPTURES)
-        val validCaptures = distinct.filter {
-            (it.advice.status == StickAdviceStatus.CENTERED ||
-                it.advice.status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET) &&
-                it.advice.confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE
-        }
         val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
-            val values = validCaptures.mapNotNull { capture ->
-                capture.advice.axis(name)?.offsetFromNominal
+            val values = distinct.mapNotNull { capture ->
+                val estimate = capture.advice.axis(name) ?: return@mapNotNull null
+                val axisIsStable = capture.advice.sampleCount >= StickCalibrationAdvice.MIN_SAMPLES &&
+                    estimate.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
+                    estimate.medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
+                estimate.offsetFromNominal.takeIf { axisIsStable }
             }
             val positive = values.count { it >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }
             val negative = values.count { it <= -StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }
