@@ -451,8 +451,32 @@ class MainActivity : Activity() {
                         const advice = data.optimizationAdvice;
                         result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + advice.findingCount + ' ملاحظات';
                         if (advice.findings && advice.findings.length) {
+                          const findingLabels = {
+                            CENTER_OFFSET: 'احتمال انحراف مركز العصا',
+                            CENTER_CAPTURE_NOT_TRUSTWORTHY: 'اختبار المركز غير موثوق',
+                            REPEATED_STATIONARY_CENTER_OFFSET: 'انحراف مركز متكرر أثناء الثبات',
+                            ISOLATED_STATIONARY_CENTER_OFFSET: 'انحراف مركز ظهر مرة واحدة',
+                            DIRECTION_INCONSISTENT_STATIONARY_CENTER_OFFSET: 'اتجاه انحراف المركز غير ثابت',
+                            POSSIBLE_TRANSIENT_CENTER_OFFSET: 'احتمال انحراف مؤقت للمركز',
+                            REPEATED_TRANSIENT_CENTER_OFFSET: 'انحراف مؤقت متكرر',
+                            ISOLATED_TRANSIENT_CENTER_OFFSET: 'انحراف مؤقت معزول',
+                            POSSIBLE_SESSION_CENTER_SHIFT: 'تغير محتمل للمركز أثناء الجلسة',
+                            REPEATED_SESSION_CENTER_SHIFT: 'تغير متكرر للمركز عبر الجلسات',
+                            DIRECTION_INCONSISTENT_SESSION_CENTER_SHIFT: 'تغير المركز باتجاهات متعاكسة',
+                            ISOLATED_SESSION_CENTER_SHIFT: 'تغير مركز معزول',
+                            BEFORE_AFTER_PROFILE_DELTAS: 'مقارنة الأداء قبل المعايرة وبعدها',
+                            USB_REPORT_TIMING_CONTEXT: 'معلومات توقيت تقارير USB',
+                            REPEATED_RETURN_OFFSET: 'انحراف متكرر عند رجوع العصا',
+                            INTERMITTENT_RETURN_OFFSET: 'انحراف متقطع عند رجوع العصا',
+                            DIRECTIONAL_RANGE_IMBALANCE: 'عدم توازن المدى الاتجاهي',
+                            INCOMPLETE_RANGE_CAPTURE: 'مسح المدى غير مكتمل',
+                            ANGULAR_COVERAGE_GAPS: 'نقص التغطية الزاوية',
+                            MOTION_TRANSITION_OUTLIERS: 'قفزات في انتقالات الحركة'
+                          };
+                          const priorityLabels = { ACTION: 'يتطلب فحصًا', REVIEW: 'يحتاج مراجعة', INFO: 'معلومة' };
                           for (const finding of advice.findings) {
-                            result.textContent += '\\n[' + finding.priority + '] ' + finding.code +
+                            result.textContent += '\\n[' + (priorityLabels[finding.priority] || finding.priority) + '] ' +
+                              (findingLabels[finding.code] || finding.code) +
                               (finding.axes.length ? ' — المحاور: ' + finding.axes.join(', ') : '') +
                               '\\nالدليل: ' + finding.evidence +
                               '\\nالخطوة المقترحة: ' + finding.recommendation;
