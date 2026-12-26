@@ -79,14 +79,29 @@ class StickCalibrationComparisonAnalyzerTest {
         assertEquals(3, result.unchangedAxes)
     }
 
-    @Test fun rejectsMovingCaptureInsteadOfComparingBadData() {
-        val moving = List(120) { i ->
-            DualSenseStickSample(if (i == 0) 80 else 128, 127, 128, 127)
+    @Test fun excludesOnlyUnstableAxisAndComparesOtherValidAxes() {
+        val movingOneAxis = List(120) { i ->
+            DualSenseStickSample(136, if (i == 0) 80 else 127, 128, 127)
         }
-        val bad = StickCalibrationAdvisor.analyze(moving)
-        val result = StickCalibrationComparisonAnalyzer.analyze(capture(128), bad)
+        val before = StickCalibrationAdvisor.analyze(movingOneAxis)
+        val after = StickCalibrationAdvisor.analyze(movingOneAxis)
+        val result = StickCalibrationComparisonAnalyzer.analyze(before, after)
+        assertEquals(CalibrationComparisonStatus.UNCHANGED, result.status)
+        assertEquals(setOf("LX", "RX", "RY"), result.axes.keys)
+        assertEquals(listOf("LY"), result.excludedAxes)
+        assertTrue(result.explanation.contains("LY"))
+    }
+
+    @Test fun rejectsComparisonWhenEveryAxisIsUnstable() {
+        val movingAllAxes = List(120) { i ->
+            DualSenseStickSample(if (i == 0) 80 else 128, if (i == 0) 80 else 127,
+                if (i == 0) 80 else 128, if (i == 0) 80 else 127)
+        }
+        val bad = StickCalibrationAdvisor.analyze(movingAllAxes)
+        val result = StickCalibrationComparisonAnalyzer.analyze(bad, bad)
         assertEquals(CalibrationComparisonStatus.INCOMPARABLE, result.status)
         assertTrue(result.axes.isEmpty())
+        assertEquals(4, result.excludedAxes.size)
     }
 
     @Test fun recognizesEquivalentCapturesAsUnchanged() {
