@@ -61,6 +61,15 @@ object StickCalibrationComparisonAnalyzer {
         before: StickCalibrationAdvice?,
         after: StickCalibrationAdvice?
     ): StickCalibrationComparison {
+        if (before == null || after == null ||
+            before.sampleCount < StickCalibrationAdvice.MIN_SAMPLES ||
+            after.sampleCount < StickCalibrationAdvice.MIN_SAMPLES
+        ) {
+            return StickCalibrationComparison(
+                CalibrationComparisonStatus.INCOMPARABLE, 0, 0, 0, 0, emptyMap(),
+                "لا يمكن المقارنة: التسجيلان لا يحتويان على عدد كافٍ من العينات."
+            )
+        }
         val beforeAxes = mapOf(
             "LX" to before.leftX, "LY" to before.leftY,
             "RX" to before.rightX, "RY" to before.rightY
