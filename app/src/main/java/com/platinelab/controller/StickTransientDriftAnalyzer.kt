@@ -45,19 +45,22 @@ object StickTransientDriftAnalyzer {
         if (medianInterval <= 0.0) return null
         val firstTime = samples.firstOrNull { it.capturedAtNanos > 0L }?.capturedAtNanos ?: return null
         val axes = linkedMapOf<String, AxisTransientDrift>()
-        for ((stick, xName, yName, xValue, yValue) in listOf(
-            listOf("L", "LX", "LY", { s: DualSenseStickSample -> s.leftX }, { s: DualSenseStickSample -> s.leftY }),
-            listOf("R", "RX", "RY", { s: DualSenseStickSample -> s.rightX }, { s: DualSenseStickSample -> s.rightY })
-        )) {
-            @Suppress("UNCHECKED_CAST")
-            val x = xValue as (DualSenseStickSample) -> Int
-            @Suppress("UNCHECKED_CAST")
-            val y = yValue as (DualSenseStickSample) -> Int
+        data class AxisSpec(val name: String, val read: (DualSenseStickSample) -> Int)
+        data class StickSpec(val x: AxisSpec, val y: AxisSpec)
+        val sticks = listOf(
+            StickSpec(AxisSpec("LX") { it.leftX }, AxisSpec("LY") { it.leftY }),
+            StickSpec(AxisSpec("RX") { it.rightX }, AxisSpec("RY") { it.rightY })
+        )
+        for (stick in sticks) {
+            val x = stick.x.read
+            val y = stick.y.read
             val grouped = samples.filter { s ->
                 s.capturedAtNanos > 0L &&
                     sqrt((x(s) - 127.5) * (x(s) - 127.5) + (y(s) - 127.5) * (y(s) - 127.5)) <= CENTER_RADIUS_LIMIT
             }.groupBy { (it.capturedAtNanos - firstTime) / (WINDOW_MS * 1_000_000L) }
-            for ((axisName, value) in listOf(xName as String to x, yName as String to y)) {
+            for (axis in listOf(stick.x, stick.y)) {
+                val axisName = axis.name
+                val value = axis.read
                 val medians = mutableListOf<Double>()
                 var timingExcluded = 0
                 grouped.values.forEach { window ->
