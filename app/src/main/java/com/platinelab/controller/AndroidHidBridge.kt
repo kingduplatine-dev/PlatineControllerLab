@@ -51,6 +51,9 @@ class AndroidHidBridge(
     @Volatile private var lastCompletedCenterControllerKey: String? = null
     @Volatile private var lastCompletedMotionProfile: StickMotionProfileSnapshot? = null
     @Volatile private var stickMotionCaptureStartedAtEpochMs: Long = 0L
+    private val completedTransientDriftCaptures = mutableListOf<TransientDriftCapture>()
+    @Volatile private var completedTransientDriftControllerKey: String? = null
+    @Volatile private var lastRecordedTransientCaptureAtEpochMs: Long = 0L
 
     private fun traceFeature(entry: String) {
         featureTrace.add(entry)
@@ -463,6 +466,31 @@ class AndroidHidBridge(
         val motionQuality = StickMotionQualityAnalyzer.analyze(snapshot)
         val movementProtocol = StickMotionQualityAnalyzer.analyzeMovementProtocol(snapshot)
         val transientDrift = StickTransientDriftAnalyzer.analyze(snapshot)
+        val currentTransientControllerKey = controllerBaselineKey()
+        if (elapsed >= 8_000L && transientDrift != null &&
+            stickMotionCaptureStartedAtEpochMs > 0L && currentTransientControllerKey != null &&
+            lastRecordedTransientCaptureAtEpochMs != stickMotionCaptureStartedAtEpochMs) {
+            synchronized(completedTransientDriftCaptures) {
+                if (completedTransientDriftControllerKey != currentTransientControllerKey) {
+                    completedTransientDriftCaptures.clear()
+                    completedTransientDriftControllerKey = currentTransientControllerKey
+                }
+                if (lastRecordedTransientCaptureAtEpochMs != stickMotionCaptureStartedAtEpochMs) {
+                    completedTransientDriftCaptures.add(
+                        TransientDriftCapture(stickMotionCaptureStartedAtEpochMs, transientDrift)
+                    )
+                    while (completedTransientDriftCaptures.size > 5) completedTransientDriftCaptures.removeAt(0)
+                    lastRecordedTransientCaptureAtEpochMs = stickMotionCaptureStartedAtEpochMs
+                }
+            }
+        }
+        val transientRepeatability = if (currentTransientControllerKey != null) {
+            synchronized(completedTransientDriftCaptures) {
+                if (completedTransientDriftControllerKey == currentTransientControllerKey)
+                    StickTransientDriftRepeatabilityAnalyzer.analyze(completedTransientDriftCaptures.toList())
+                else null
+            }
+        } else null
         val motionProfile = StickMotionProfileComparisonAnalyzer.createSnapshot(
             rangeAdvice, angularAdvice, motionQuality, stickMotionCaptureStartedAtEpochMs
         )
@@ -546,6 +574,19 @@ class AndroidHidBridge(
                     }
                 })
             } } ?: JSONObject.NULL)
+            put("transientDriftRepeatability", transientRepeatability?.let { repeatability -> JSONObject().apply {
+                put("captureCount", repeatability.captureCount)
+                put("explanation", repeatability.explanation)
+                put("axes", JSONObject().apply {
+                    repeatability.axes.forEach { (name, axis) ->
+                        put(name, JSONObject().apply {
+                            put("captureCount", axis.captureCount)
+                            put("affectedCaptureCount", axis.affectedCaptureCount)
+                            put("status", axis.status.name)
+                        })
+                    }
+                })
+            } } ?: JSONObject.NULL)
             put("transientDrift", transientDrift?.let { advice -> JSONObject().apply {
                 put("sampleCount", advice.sampleCount)
                 put("medianReportIntervalMs", advice.medianReportIntervalMs)
@@ -586,7 +627,8 @@ class AndroidHidBridge(
                     center = centerAdvice,
                     returnRepeatability = returnAdvice,
                     profileComparison = profileComparison,
-                    transientDrift = transientDrift
+                    transientDrift = transientDrift,
+                    transientDriftRepeatability = transientRepeatability
                 )
             ))
             put("explanation", when {
