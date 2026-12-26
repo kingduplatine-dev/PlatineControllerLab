@@ -1032,7 +1032,8 @@ class AndroidHidBridge(
     private fun recordSessionDriftCapture(startedAt: Long, advice: StickSessionDriftAdvice) {
         val hasValidAxis = advice.axes.values.any {
             it.status == SessionDriftStatus.NO_SESSION_SHIFT ||
-                it.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT
+                it.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT ||
+                it.status == SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT
         }
         if (!hasValidAxis) return
         val key = controllerBaselineKey() ?: return
