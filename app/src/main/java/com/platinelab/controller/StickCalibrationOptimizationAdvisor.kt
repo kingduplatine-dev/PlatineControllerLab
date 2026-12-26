@@ -132,6 +132,9 @@ object StickCalibrationOptimizationAdvisor {
             val isolated = sessionDriftRepeatability.axes.filterValues {
                 it.status == SessionDriftRepeatabilityStatus.ISOLATED_SHIFT
             }
+            val inconsistent = sessionDriftRepeatability.axes.filterValues {
+                it.status == SessionDriftRepeatabilityStatus.DIRECTION_INCONSISTENT
+            }
             if (repeated.isNotEmpty()) {
                 findings += StickOptimizationFinding(
                     "REPEATED_SESSION_CENTER_SHIFT", StickOptimizationPriority.REVIEW,
@@ -140,6 +143,15 @@ object StickCalibrationOptimizationAdvisor {
                         "$axis: ظهر التغير في ${value.affectedCaptureCount} من ${value.validCaptureCount} جلسات صالحة (${value.captureCount} إجمالًا)"
                     }.joinToString(" | "),
                     "تكرر تغير المركز على المحور نفسه عبر جلسات مستقلة محفوظة لهذه اليد. أعد اختبار الثبات بعد راحة قصيرة وافحص ظروف الاستخدام؛ لا تنفذ معايرة تلقائية، فهذا لا يثبت وحده تلف المستشعر."
+                )
+            } else if (inconsistent.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "DIRECTION_INCONSISTENT_SESSION_CENTER_SHIFT", StickOptimizationPriority.REVIEW,
+                    inconsistent.keys.sorted(),
+                    inconsistent.toSortedMap().map { (axis, value) ->
+                        "${axis}: تغير المركز ظهر في اتجاهات متعاكسة عبر ${value.affectedCaptureCount} من ${value.validCaptureCount} جلسات صالحة"
+                    }.joinToString(" | "),
+                    "نتائج هذا المحور غير متسقة الاتجاه؛ لا تصنفها كانجراف متكرر. أعد الاختبارات بظروف ومدة راحة متشابهة قبل أي استنتاج."
                 )
             } else if (isolated.isNotEmpty()) {
                 findings += StickOptimizationFinding(
