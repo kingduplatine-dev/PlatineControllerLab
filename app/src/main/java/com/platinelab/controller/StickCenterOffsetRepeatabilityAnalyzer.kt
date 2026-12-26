@@ -47,8 +47,9 @@ object StickCenterOffsetRepeatabilityAnalyzer {
             .sortedBy { it.captureStartedAtEpochMs }
             .takeLast(MAX_CAPTURES)
         val validCaptures = distinct.filter {
-            it.advice.status == StickAdviceStatus.CENTERED ||
-                it.advice.status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET
+            (it.advice.status == StickAdviceStatus.CENTERED ||
+                it.advice.status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET) &&
+                it.advice.confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE
         }
         val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
             val values = validCaptures.mapNotNull { capture ->
