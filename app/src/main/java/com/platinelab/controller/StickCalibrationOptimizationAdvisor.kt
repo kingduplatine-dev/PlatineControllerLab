@@ -8,7 +8,7 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 
 /** Evidence-based read-only guidance. No score and no controller writes. */
 object StickCalibrationOptimizationAdvisor {
-    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null, sessionDrift: StickSessionDriftAdvice? = null, sessionDriftRepeatability: StickSessionDriftRepeatabilityAdvice? = null): StickOptimizationAdvice {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null, sessionDrift: StickSessionDriftAdvice? = null, sessionDriftRepeatability: StickSessionDriftRepeatabilityAdvice? = null, centerRepeatability: StickCenterOffsetRepeatabilityAdvice? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
         if (center != null) when (center.status) {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
@@ -21,6 +21,30 @@ object StickCalibrationOptimizationAdvisor {
             StickAdviceStatus.MOVEMENT_DETECTED, StickAdviceStatus.EXCESSIVE_NOISE, StickAdviceStatus.INSUFFICIENT_DATA ->
                 findings += StickOptimizationFinding("CENTER_CAPTURE_NOT_TRUSTWORTHY", StickOptimizationPriority.REVIEW, emptyList(), center.explanation, "أعد اختبار الثبات واترك العصوين دون لمس.")
             StickAdviceStatus.CENTERED -> Unit
+        }
+        if (centerRepeatability != null) {
+            val repeated = centerRepeatability.axes.filterValues { it.status == CenterOffsetRepeatabilityStatus.REPEATED_OFFSET }
+            val isolated = centerRepeatability.axes.filterValues { it.status == CenterOffsetRepeatabilityStatus.ISOLATED_OFFSET }
+            val inconsistent = centerRepeatability.axes.filterValues { it.status == CenterOffsetRepeatabilityStatus.DIRECTION_INCONSISTENT }
+            if (repeated.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "REPEATED_STATIONARY_CENTER_OFFSET", StickOptimizationPriority.REVIEW, repeated.keys.sorted(),
+                    repeated.toSortedMap().map { (axis, value) ->
+                        "$axis: ${value.affectedCaptureCount}/${value.validCaptureCount} اختبارات صالحة؛ موجب=${value.positiveOffsetCount}؛ سالب=${value.negativeOffsetCount}"
+                    }.joinToString(" | "),
+                    "تكرر انحراف المركز في الاتجاه نفسه عبر اختبارات ثبات مستقلة. أعد التحقق ثم راجع المعايرة المدعومة؛ هذا مؤشر مراجعة وليس إثباتًا لعطل، ولا تُعدّل القيم تلقائيًا."
+                )
+            }
+            if (isolated.isNotEmpty()) findings += StickOptimizationFinding(
+                "ISOLATED_STATIONARY_CENTER_OFFSET", StickOptimizationPriority.INFO, isolated.keys.sorted(),
+                isolated.keys.sorted().joinToString(),
+                "الانحراف لم يتكرر بما يكفي؛ استمر في جمع اختبارات مستقلة قبل اتخاذ قرار."
+            )
+            if (inconsistent.isNotEmpty()) findings += StickOptimizationFinding(
+                "DIRECTION_INCONSISTENT_STATIONARY_CENTER_OFFSET", StickOptimizationPriority.REVIEW, inconsistent.keys.sorted(),
+                inconsistent.keys.sorted().joinToString(),
+                "ظهرت انحرافات في اتجاهين متعاكسين على المحور نفسه؛ لا تعتبرها انحرافًا ثابتًا ولا تغيّر المعايرة بناءً عليها."
+            )
         }
         if (range != null) {
             for ((name, status, axes) in listOf(Triple("left", range.leftStatus, listOf("LX", "LY")), Triple("right", range.rightStatus, listOf("RX", "RY")))) {
