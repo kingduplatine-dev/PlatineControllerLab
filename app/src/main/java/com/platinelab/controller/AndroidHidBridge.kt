@@ -462,6 +462,7 @@ class AndroidHidBridge(
         val angularAdvice = StickAngularCoverageAnalyzer.analyze(snapshot)
         val motionQuality = StickMotionQualityAnalyzer.analyze(snapshot)
         val movementProtocol = StickMotionQualityAnalyzer.analyzeMovementProtocol(snapshot)
+        val transientDrift = StickTransientDriftAnalyzer.analyze(snapshot)
         val motionProfile = StickMotionProfileComparisonAnalyzer.createSnapshot(
             rangeAdvice, angularAdvice, motionQuality, stickMotionCaptureStartedAtEpochMs
         )
@@ -541,6 +542,24 @@ class AndroidHidBridge(
                                     put("band", axis.band.name)
                                 })
                             }
+                        })
+                    }
+                })
+            } } ?: JSONObject.NULL)
+            put("transientDrift", transientDrift?.let { advice -> JSONObject().apply {
+                put("sampleCount", advice.sampleCount)
+                put("medianReportIntervalMs", advice.medianReportIntervalMs)
+                put("explanation", advice.explanation)
+                put("axes", JSONObject().apply {
+                    advice.axes.forEach { (name, axis) ->
+                        put(name, JSONObject().apply {
+                            put("stableWindowCount", axis.stableWindowCount)
+                            put("outlierWindowCount", axis.outlierWindowCount)
+                            put("baselineMedian", axis.baselineMedian)
+                            put("windowMad", axis.windowMad)
+                            put("maximumDeviation", axis.maximumDeviation)
+                            put("timingExcludedWindowCount", axis.timingExcludedWindowCount)
+                            put("status", axis.status.name)
                         })
                     }
                 })
