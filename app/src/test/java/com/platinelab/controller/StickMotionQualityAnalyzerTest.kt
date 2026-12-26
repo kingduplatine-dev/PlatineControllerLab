@@ -196,7 +196,7 @@ class StickMotionQualityAnalyzerTest {
     @Test fun movementProtocolMarksSparsePhaseAsInsufficientInsteadOfGuessing() {
         val data = mutableListOf<DualSenseStickSample>()
         data.add(DualSenseStickSample(128, 128, 128, 128, 1_000_000L))
-        var timeMs = 1_100L
+        var timeMs = 4_100L
         while (timeMs <= 8_000L) {
             data.add(DualSenseStickSample(128 + ((timeMs / 20) % 30).toInt(), 128, 128, 128,
                 timeMs * 1_000_000L))
