@@ -43,6 +43,40 @@ class StickSessionDriftAnalyzerTest {
         assertEquals(SessionDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
     }
 
+    @Test fun noisyStartingWindowCannotCreateFalseSessionDrift() {
+        val noisy = samples(endOffset = 5).mapIndexed { index, sample ->
+            if (index in 0..59) {
+                sample.copy(leftX = if (index % 2 == 0) 118 else 138)
+            } else sample
+        }
+        val result = StickSessionDriftAnalyzer.analyze(noisy)
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
+    }
+
+    @Test fun noisySecondFinalSubwindowCannotCreateTransientShift() {
+        val noisy = samples(endOffset = 5).mapIndexed { index, sample ->
+            if (index in 270..299) {
+                sample.copy(leftX = if (index % 2 == 0) 118 else 138)
+            } else sample
+        }
+        val result = StickSessionDriftAnalyzer.analyze(noisy)
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
+    }
+
+    @Test fun noisyAxisDoesNotInvalidateStableOtherAxis() {
+        val noisy = samples(endOffset = 5).mapIndexed { index, sample ->
+            if (index in 240..269) {
+                sample.copy(leftX = if (index % 2 == 0) 118 else 138)
+            } else sample
+        }
+        val result = StickSessionDriftAnalyzer.analyze(noisy)
+        assertNotNull(result)
+        assertEquals(SessionDriftStatus.INSUFFICIENT_DATA, result!!.axes.getValue("LX").status)
+        assertEquals(SessionDriftStatus.NO_SESSION_SHIFT, result.axes.getValue("LY").status)
+    }
+
     @Test fun stableCaptureHasNoSessionShift() {
         val result = StickSessionDriftAnalyzer.analyze(samples())
         assertNotNull(result)
