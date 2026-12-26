@@ -4,17 +4,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StickTransientDriftRepeatabilityAnalyzerTest {
-    private fun capture(id: Long, affectedAxis: String? = null): TransientDriftCapture {
+    private fun capture(id: Long, affectedAxis: String? = null, insufficientAxis: String? = null): TransientDriftCapture {
         val axes = listOf("LX", "LY", "RX", "RY").associateWith { axis ->
             AxisTransientDrift(
-                stableWindowCount = 6,
+                stableWindowCount = if (axis == insufficientAxis) 0 else 6,
                 outlierWindowCount = if (axis == affectedAxis) 1 else 0,
                 baselineMedian = 128.0,
                 windowMad = 0.0,
                 maximumDeviation = if (axis == affectedAxis) 7.0 else 0.0,
                 timingExcludedWindowCount = 0,
-                status = if (axis == affectedAxis) TransientDriftStatus.POSSIBLE_TRANSIENT_OFFSET
-                else TransientDriftStatus.NO_TRANSIENT_OFFSET
+                status = when {
+                    axis == insufficientAxis -> TransientDriftStatus.INSUFFICIENT_DATA
+                    axis == affectedAxis -> TransientDriftStatus.POSSIBLE_TRANSIENT_OFFSET
+                    else -> TransientDriftStatus.NO_TRANSIENT_OFFSET
+                }
             )
         }
         return TransientDriftCapture(
@@ -45,6 +48,23 @@ class StickTransientDriftRepeatabilityAnalyzerTest {
         )
         assertEquals(2, result.captureCount)
         assertEquals(TransientDriftRepeatabilityStatus.INSUFFICIENT_CAPTURES, result.axes.getValue("RY").status)
+    }
+
+    @Test fun requiresThreeValidCapturesForEachAxis() {
+        val result = StickTransientDriftRepeatabilityAnalyzer.analyze(
+            listOf(capture(1000, "LX"), capture(2000, insufficientAxis = "LX"), capture(3000, "LX"))
+        )
+        assertEquals(3, result.captureCount)
+        assertEquals(2, result.axes.getValue("LX").validCaptureCount)
+        assertEquals(TransientDriftRepeatabilityStatus.INSUFFICIENT_CAPTURES, result.axes.getValue("LX").status)
+    }
+
+    @Test fun ignoresInsufficientAxisCapturesWhenCountingValidEvidence() {
+        val result = StickTransientDriftRepeatabilityAnalyzer.analyze(
+            listOf(capture(1000, "LX"), capture(2000), capture(3000, "LX"), capture(4000, insufficientAxis = "LX"))
+        )
+        assertEquals(TransientDriftRepeatabilityStatus.REPEATED_OFFSET, result.axes.getValue("LX").status)
+        assertEquals(3, result.axes.getValue("LX").validCaptureCount)
     }
 
     @Test fun keepsOnlyFiveMostRecentIndependentCaptures() {
