@@ -151,10 +151,12 @@ class MainActivity : Activity() {
                           const offsetDelta = a.offsetImprovement;
                           const noiseDelta = a.noiseImprovement;
                           const rangeDelta = a.beforeRange - a.afterRange;
-                          const positive = offsetDelta > 0.5 || noiseDelta > 0.25 || rangeDelta >= 1;
-                          const negative = offsetDelta < -0.5 || noiseDelta < -0.25 || rangeDelta <= -1;
-                          const axisStatus = positive && negative ? 'مختلط: تحسن وتراجع في مؤشرات مختلفة' :
-                            positive ? 'تحسن' : negative ? 'تراجع' : 'مستقر ضمن هامش القياس';
+                          const axisStatus = ({
+                            IMPROVED: 'تحسن',
+                            REGRESSED: 'تراجع',
+                            MIXED: 'مختلط: تحسن وتراجع في مؤشرات مختلفة',
+                            UNCHANGED: 'مستقر ضمن هامش القياس'
+                          })[a.status] || 'حالة غير معروفة';
                           result.textContent += '\\n' + axis + ' — التقييم: ' + axisStatus +
                             '\\n  انحراف المركز المطلق: ' + a.beforeAbsoluteOffset.toFixed(2) +
                             ' ← ' + a.afterAbsoluteOffset.toFixed(2) +
