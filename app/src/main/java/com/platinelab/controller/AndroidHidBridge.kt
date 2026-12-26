@@ -594,6 +594,7 @@ class AndroidHidBridge(
                 put("durationMs", advice.durationMs)
                 put("sampleCount", advice.sampleCount)
                 put("invalidTimestampIntervalCount", advice.invalidTimestampIntervalCount)
+                put("timingExcludedSampleCount", advice.timingExcludedSampleCount)
                 put("explanation", advice.explanation)
                 put("axes", JSONObject().apply {
                     advice.axes.forEach { (name, axis) ->
