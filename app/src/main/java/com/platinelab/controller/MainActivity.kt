@@ -389,7 +389,7 @@ class MainActivity : Activity() {
                         const sessionLabels = {
                           INSUFFICIENT_DATA: 'بيانات غير كافية',
                           NO_SESSION_SHIFT: 'مستقر بين بداية ونهاية الجلسة',
-                          POSSIBLE_SESSION_SHIFT: 'تغير محتمل في مركز الجلسة'
+                          POSSIBLE_SESSION_SHIFT: 'تغير مستمر محتمل في مركز الجلسة',\n                          POSSIBLE_TRANSIENT_SHIFT: 'تغير عابر محتمل قرب نهاية الجلسة'
                         };
                         result.textContent += '\\n\\nمقارنة مركز العصا بين بداية الجلسة ونهايتها:';
                         for (const axis of ['LX','LY','RX','RY']) {
