@@ -156,7 +156,12 @@ object StickMotionQualityAnalyzer {
                     "RX" -> phaseSamples.map { it.rightX }
                     else -> phaseSamples.map { it.rightY }
                 }
-                analyzeMovementAxis(phaseSamples, phaseValues)
+                val phaseQuality = analyzeMovementAxis(phaseSamples, phaseValues)
+                if (phaseQuality.validIntervalCount < MIN_PHASE_INTERVALS) {
+                    phaseQuality.copy(band = MovementBand.INSUFFICIENT_TIMING)
+                } else {
+                    phaseQuality
+                }
             }
         }
         return StickMovementProtocolAdvice(
@@ -165,6 +170,8 @@ object StickMotionQualityAnalyzer {
             phases
         )
     }
+
+    private companion object { const val MIN_PHASE_INTERVALS = 10 }
 
     private fun analyzeMovementAxis(
         samples: List<DualSenseStickSample>,
