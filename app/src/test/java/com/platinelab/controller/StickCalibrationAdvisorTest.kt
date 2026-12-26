@@ -47,12 +47,22 @@ class StickCalibrationAdvisorTest {
         assertTrue(result.confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE)
     }
 
-    @Test fun rawMedian127HasOffsetMinusHalfNotMinusTenPointFive() {
+    @Test fun allFourAxisOffsetsEqualTheirMedianMinusNominalCenter() {
         val data = List(120) { DualSenseStickSample(131, 129, 130, 127) }
         val result = StickCalibrationAdvisor.analyze(data)
         assertNotNull(result)
-        assertEquals(127.0, result!!.rightY.median, 0.001)
-        assertEquals(-0.5, result.rightY.offsetFromNominal, 0.001)
+        val advice = result!!
+        assertEquals(131.0, advice.leftX.median, 0.001)
+        assertEquals(3.5, advice.leftX.offsetFromNominal, 0.001)
+        assertEquals(129.0, advice.leftY.median, 0.001)
+        assertEquals(1.5, advice.leftY.offsetFromNominal, 0.001)
+        assertEquals(130.0, advice.rightX.median, 0.001)
+        assertEquals(2.5, advice.rightX.offsetFromNominal, 0.001)
+        assertEquals(127.0, advice.rightY.median, 0.001)
+        assertEquals(-0.5, advice.rightY.offsetFromNominal, 0.001)
+        listOf(advice.leftX, advice.leftY, advice.rightX, advice.rightY).forEach {
+            assertEquals(it.median - StickCalibrationAdvice.NOMINAL_CENTER, it.offsetFromNominal, 0.001)
+        }
     }
 
     @Test fun movementTakesPriorityOverOffset() {
