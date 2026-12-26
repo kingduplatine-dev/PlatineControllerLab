@@ -304,7 +304,12 @@ class MainActivity : Activity() {
                           const timing = data.motionQuality.sampleTiming;
                           result.textContent += '\\nانتظام وصول تقارير USB (ليس زمن استجابة اليد): وسيط الفاصل ' +
                             Number(timing.medianIntervalMs).toFixed(2) + ' ms | المئين 95: ' +
-                            Number(timing.p95IntervalMs).toFixed(2) + ' ms | عدد الفواصل: ' + timing.intervalCount;
+                            Number(timing.p95IntervalMs).toFixed(2) + ' ms | أكبر فاصل: ' +
+                            Number(timing.maxIntervalMs).toFixed(2) + ' ms | تشتت نسبي: ' +
+                            Number(timing.jitterPercent).toFixed(1) + '% | فجوات طويلة: ' +
+                            timing.longGapCount + ' | طوابع توقيت غير صالحة: ' +
+                            timing.invalidIntervalCount + ' | عدد الفواصل: ' + timing.intervalCount +
+                            '\\nالفجوة الطويلة تعني تأخر وصول التقرير إلى الهاتف مقارنة بإيقاع الجلسة، ولا تثبت فقدان تقرير من اليد.';
                         } else {
                           result.textContent += '\\nتوقيت العينات: غير متوفر في هذه الجلسة.';
                         }
