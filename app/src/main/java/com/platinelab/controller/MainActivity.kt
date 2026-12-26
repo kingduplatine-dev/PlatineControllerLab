@@ -367,6 +367,27 @@ class MainActivity : Activity() {
                       } else {
                         result.textContent += '\\nبروتوكول الحركة: توقيت العينات غير كافٍ أو عدد العينات غير مكتمل.';
                       }
+                      if (data.transientDrift) {
+                        const transient = data.transientDrift;
+                        const statusLabels = {
+                          INSUFFICIENT_DATA: 'بيانات غير كافية',
+                          NO_TRANSIENT_OFFSET: 'لا يوجد انحراف متقطع مرصود',
+                          POSSIBLE_TRANSIENT_OFFSET: 'انحراف متقطع محتمل'
+                        };
+                        result.textContent += '\\n\\nكشف الانحراف المتقطع قرب المركز:';
+                        for (const axis of ['LX','LY','RX','RY']) {
+                          const q = transient.axes[axis];
+                          if (!q) continue;
+                          result.textContent += '\\n' + axis + ': ' + statusLabels[q.status] +
+                            ' | نوافذ صالحة: ' + q.stableWindowCount +
+                            ' | نوافذ شاذة: ' + q.outlierWindowCount +
+                            ' | أقصى فرق: ' + Number(q.maximumDeviation).toFixed(1) +
+                            ' | نوافذ مستبعدة بسبب توقيت USB: ' + q.timingExcludedWindowCount;
+                        }
+                        result.textContent += '\\n' + transient.explanation;
+                      } else {
+                        result.textContent += '\\nكشف الانحراف المتقطع: لا توجد عينات زمنية كافية أو عينات كافية قرب المركز.';
+                      }
                       if (data.optimizationAdvice) {
                         const advice = data.optimizationAdvice;
                         result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + advice.findingCount + ' ملاحظات';
