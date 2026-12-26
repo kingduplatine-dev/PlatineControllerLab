@@ -75,6 +75,31 @@ class StickMotionQualityAnalyzerTest {
         assertEquals(10.0, result.sampleTiming.p95IntervalMs, 0.0)
     }
 
+    @Test fun detectsLongHostSideReportGapsRelativeToCaptureCadence() {
+        val timed = (0 until 100).map { i ->
+            val elapsedMs = if (i < 50) i * 10L else 500L + (i - 50) * 10L + 80L
+            DualSenseStickSample(128, 128, 128, 128, elapsedMs * 1_000_000L)
+        }
+        val result = StickMotionQualityAnalyzer.analyze(timed)
+        assertNotNull(result)
+        val timing = result!!.sampleTiming!!
+        assertTrue(timing.longGapCount >= 1)
+        assertTrue(timing.maxIntervalMs >= 80.0)
+        assertEquals(0, timing.invalidIntervalCount)
+    }
+
+    @Test fun countsInvalidHostTimestampsWithoutTreatingThemAsLongGaps() {
+        val timed = (0 until 100).map { i ->
+            val timestamp = if (i == 30) 0L else (i + if (i > 30) 1 else 0) * 10_000_000L
+            DualSenseStickSample(128, 128, 128, 128, timestamp)
+        }
+        val result = StickMotionQualityAnalyzer.analyze(timed)
+        assertNotNull(result)
+        val timing = result!!.sampleTiming!!
+        assertEquals(2, timing.invalidIntervalCount)
+        assertEquals(0, timing.longGapCount)
+    }
+
     @Test fun omitsTimingWhenSamplesHaveNoMonotonicTimestamps() {
         val result = StickMotionQualityAnalyzer.analyze(samples((0..99).toList()))
         assertNotNull(result)
