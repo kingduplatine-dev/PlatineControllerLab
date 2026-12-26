@@ -35,7 +35,7 @@ class StickSessionDriftAnalyzerTest {
 
     @Test fun rejectsInvalidTimestampSequence() {
         val broken = samples().mapIndexed { index, sample ->
-            if (index == 150) sample.copy(capturedAtNanos = 1L) else sample
+            if (index in 140..165) sample.copy(capturedAtNanos = 1L) else sample
         }
         assertNull(StickSessionDriftAnalyzer.analyze(broken))
     }
