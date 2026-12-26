@@ -497,6 +497,10 @@ class AndroidHidBridge(
                     put("medianIntervalMs", timing.medianIntervalMs)
                     put("p95IntervalMs", timing.p95IntervalMs)
                     put("medianAbsoluteDeviationMs", timing.medianAbsoluteDeviationMs)
+                    put("maxIntervalMs", timing.maxIntervalMs)
+                    put("longGapCount", timing.longGapCount)
+                    put("invalidIntervalCount", timing.invalidIntervalCount)
+                    put("jitterPercent", timing.jitterPercent)
                 } } ?: JSONObject.NULL)
                 put("axes", JSONObject().apply {
                     put("LX", transitionQualityJson(motionQuality.leftX))
