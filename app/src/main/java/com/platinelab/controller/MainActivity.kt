@@ -389,7 +389,25 @@ class MainActivity : Activity() {
                       } else {
                         result.textContent += '\\nمقارنة بداية/نهاية الجلسة: بيانات غير كافية أو مدة التسجيل أقل من 5 ثوانٍ.';
                       }
-                      if (data.transientDrift) {
+                                             if (data.sessionDriftRepeatability) {
+                         const repeatability = data.sessionDriftRepeatability;
+                         const labels = {
+                           INSUFFICIENT_CAPTURES: 'نحتاج ثلاثة اختبارات صالحة على الأقل',
+                           NO_REPEATED_SHIFT: 'لم يتكرر تغير المركز',
+                           ISOLATED_SHIFT: 'تغير معزول ظهر مرة واحدة',
+                           REPEATED_SHIFT: 'تكرر تغير المركز عبر جلسات مستقلة'
+                         };
+                         result.textContent += '\\n\\nتكرار تغير المركز بين الجلسات المستقلة (' + repeatability.captureCount + ' جلسات محفوظة لهذه اليد):';
+                         for (const axis of ['LX','LY','RX','RY']) {
+                           const q = repeatability.axes[axis];
+                           if (!q) continue;
+                           result.textContent += '\\n' + axis + ': ' + labels[q.status] +
+                             ' | التغير: ' + q.affectedCaptureCount + '/' + q.validCaptureCount +
+                             ' | الصالح: ' + q.validCaptureCount;
+                         }
+                         result.textContent += '\\n' + repeatability.explanation;
+                       }
+                       if (data.transientDrift) {
                         const transient = data.transientDrift;
                         const statusLabels = {
                           INSUFFICIENT_DATA: 'بيانات غير كافية',
