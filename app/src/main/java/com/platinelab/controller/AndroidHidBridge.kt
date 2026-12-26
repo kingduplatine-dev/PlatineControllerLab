@@ -514,11 +514,18 @@ class AndroidHidBridge(
             val centerAdvice = lastCompletedCenterAdvice.takeIf {
                 currentControllerKey != null && lastCompletedCenterControllerKey == currentControllerKey
             }
+            val profileComparison = if (elapsed >= 8_000L && motionProfile != null && currentControllerKey != null) {
+                val savedProfile = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+                    .getString("motion_profile_v1_$currentControllerKey", null)
+                val beforeProfile = savedProfile?.let { runCatching { motionProfileFromJson(JSONObject(it)) }.getOrNull() }
+                StickMotionProfileComparisonAnalyzer.compare(beforeProfile, motionProfile)
+            } else null
             put("optimizationAdvice", optimizationAdviceJson(
                 StickCalibrationOptimizationAdvisor.analyze(
                     rangeAdvice, angularAdvice, motionQuality,
                     center = centerAdvice,
-                    returnRepeatability = returnAdvice
+                    returnRepeatability = returnAdvice,
+                    profileComparison = profileComparison
                 )
             ))
             put("explanation", when {
