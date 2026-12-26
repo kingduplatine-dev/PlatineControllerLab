@@ -121,4 +121,22 @@ class StickReturnRepeatabilityAnalyzerTest {
         assertEquals(3, result.validCycles)
     }
 
+    @Test fun offsetExactlyAtThresholdCountsAsAffectedCycle() {
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(cycle(2.5), cycle(0.0), cycle(0.0))
+        )
+        assertEquals(StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET, result.status)
+        assertEquals(1, result.offsetCycles)
+        assertEquals(1, result.axes.getValue("LX").offsetCycles)
+    }
+
+    @Test fun offsetJustBelowThresholdDoesNotCountAsAffectedCycle() {
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(cycle(2.499), cycle(0.0), cycle(0.0))
+        )
+        assertEquals(StickReturnRepeatabilityStatus.REPEATABLE, result.status)
+        assertEquals(0, result.offsetCycles)
+        assertEquals(0, result.axes.getValue("LX").offsetCycles)
+    }
+
 }
