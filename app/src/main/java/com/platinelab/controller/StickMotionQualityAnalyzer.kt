@@ -51,6 +51,7 @@ data class StickMotionQualityAdvice(
  */
 object StickMotionQualityAnalyzer {
     const val MIN_SAMPLES = 60
+    private const val MIN_PHASE_INTERVALS = 10
     private const val MIN_SPIKES_FOR_WARNING = 3
     private const val MIN_SPIKE_RATIO = 0.02
     private const val ABSOLUTE_SPIKE_FLOOR = 8.0
@@ -170,8 +171,6 @@ object StickMotionQualityAnalyzer {
             phases
         )
     }
-
-    private companion object { const val MIN_PHASE_INTERVALS = 10 }
 
     private fun analyzeMovementAxis(
         samples: List<DualSenseStickSample>,
