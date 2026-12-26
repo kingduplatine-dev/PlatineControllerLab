@@ -42,7 +42,8 @@ object StickSessionDriftRepeatabilityAnalyzer {
             val valid = distinct.count {
                 val status = it.advice.axes[axis]?.status
                 status == SessionDriftStatus.NO_SESSION_SHIFT ||
-                    status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT
+                    status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT ||
+                    status == SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT
             }
             val affected = distinct.count {
                 it.advice.axes[axis]?.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT
