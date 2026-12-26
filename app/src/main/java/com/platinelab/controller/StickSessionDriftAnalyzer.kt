@@ -36,6 +36,8 @@ object StickSessionDriftAnalyzer {
     const val MIN_SHIFT = 3.0
     private const val EDGE_FRACTION = 0.20
     private const val MAX_GAP_MULTIPLIER = 2.5
+    private const val MAX_EDGE_MAD = 2.0
+    private const val MAX_EDGE_RANGE = 8.0
 
     fun analyze(samples: List<DualSenseStickSample>): StickSessionDriftAdvice? {
         if (samples.size < MIN_TOTAL_SAMPLES) return null
@@ -104,7 +106,15 @@ object StickSessionDriftAnalyzer {
                     val finalSecondHalf = eligible.filter {
                         it.value.capturedAtNanos >= finalWindowMidpoint
                     }.map { read(it.value).toDouble() }.sorted()
-                    val persistent = if (finalFirstHalf.size >= 10 && finalSecondHalf.size >= 10) {
+                    val edgeWindowsAreStable =
+                        isStableWindow(first) &&
+                            isStableWindow(finalFirstHalf) &&
+                            isStableWindow(finalSecondHalf)
+                    val persistent = if (
+                        edgeWindowsAreStable &&
+                        finalFirstHalf.size >= 10 &&
+                        finalSecondHalf.size >= 10
+                    ) {
                         val firstDelta = median(finalFirstHalf) - start
                         val secondDelta = median(finalSecondHalf) - start
                         abs(firstDelta) >= MIN_SHIFT && abs(secondDelta) >= MIN_SHIFT &&
@@ -112,6 +122,7 @@ object StickSessionDriftAnalyzer {
                             abs(firstDelta - secondDelta) <= 2.0
                     } else false
                     val status = when {
+                        !edgeWindowsAreStable -> SessionDriftStatus.INSUFFICIENT_DATA
                         abs(delta) < MIN_SHIFT -> SessionDriftStatus.NO_SESSION_SHIFT
                         persistent -> SessionDriftStatus.POSSIBLE_SESSION_SHIFT
                         else -> SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT
@@ -124,6 +135,14 @@ object StickSessionDriftAnalyzer {
             durationMs, samples.size, invalid, excludedIndices.size, axes,
             "مقارنة بين أول وآخر 20% من التسجيل. كل عصا تُحلل مستقلة، وتُستبعد العينات المجاورة لفجوات توقيت USB الكبيرة (${excludedIndices.size} عينة). التغير المحتمل لا يثبت عطلًا؛ قد تؤثر الحرارة أو طريقة الإمساك. توقيت USB يصف وصول التقارير للهاتف فقط."
         )
+    }
+
+    private fun isStableWindow(values: List<Double>): Boolean {
+        if (values.size < 10) return false
+        val center = median(values)
+        val deviations = values.map { abs(it - center) }.sorted()
+        return deviations.let { median(it) } <= MAX_EDGE_MAD &&
+            (values.last() - values.first()) <= MAX_EDGE_RANGE
     }
 
     private fun median(values: List<Double>): Double {
