@@ -26,11 +26,10 @@ data class CalibrationAxisComparison(
     /** Canonical per-axis interpretation shared by aggregate analysis and the UI. */
     val status: CalibrationAxisComparisonStatus
         get() {
-            val rangeImprovement = beforeRange - afterRange
-            val positive = offsetImprovement > 0.5 ||
-                noiseImprovement > 0.25 || rangeImprovement >= 1
-            val negative = offsetImprovement < -0.5 ||
-                noiseImprovement < -0.25 || rangeImprovement <= -1
+            // Range is descriptive, not inherently better or worse: a wider range
+            // may mean restored reach or increased noise/instability.
+            val positive = offsetImprovement > 0.5 || noiseImprovement > 0.25
+            val negative = offsetImprovement < -0.5 || noiseImprovement < -0.25
             return when {
                 positive && negative -> CalibrationAxisComparisonStatus.MIXED
                 positive -> CalibrationAxisComparisonStatus.IMPROVED
@@ -48,8 +47,14 @@ data class CalibrationAxisComparison(
                 "تراجع هذا المحور؛ أعد اختبار الثبات له وحده، ثم راجع المعايرة المدعومة إذا تأكد التراجع."
             CalibrationAxisComparisonStatus.MIXED ->
                 "تحسن أحد المقاييس وتراجع آخر في هذا المحور؛ لا تعتمد التغيير قبل اختبار المركز والضوضاء والمدى كلٌّ على حدة."
-            CalibrationAxisComparisonStatus.UNCHANGED ->
-                "لم يتغير هذا المحور بما يتجاوز حدود القياس؛ لا حاجة لتعديل إضافي بناءً على هذه المقارنة."
+            CalibrationAxisComparisonStatus.UNCHANGED -> when {
+                afterRange > beforeRange ->
+                    "لم يتغير المركز أو الضوضاء بوضوح، لكن المدى اتسع بمقدار ${afterRange - beforeRange}؛ هذا وصف للمدى وليس حكمًا بأنه تحسن."
+                afterRange < beforeRange ->
+                    "لم يتغير المركز أو الضوضاء بوضوح، لكن المدى تقلص بمقدار ${beforeRange - afterRange}؛ تحقق من الوصول الكامل للعصا."
+                else ->
+                    "لم يتغير هذا المحور بما يتجاوز حدود القياس؛ لا حاجة لتعديل إضافي بناءً على هذه المقارنة."
+            }
         }
 }
 
