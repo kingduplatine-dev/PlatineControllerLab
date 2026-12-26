@@ -8,7 +8,7 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 
 /** Evidence-based read-only guidance. No score and no controller writes. */
 object StickCalibrationOptimizationAdvisor {
-    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null): StickOptimizationAdvice {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
         if (center != null) when (center.status) {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
@@ -68,6 +68,21 @@ object StickCalibrationOptimizationAdvisor {
                 "نفّذ دورات رجوع إضافية متطابقة لتحديد ما إذا كان الانحراف يتكرر."
             )
             else -> Unit
+        }
+        if (profileComparison != null) {
+            val axisEvidence = profileComparison.axes.toSortedMap().map { (axis, delta) ->
+                "$axis: مدى سالب=${delta.negativeReachDelta}؛ مدى موجب=${delta.positiveReachDelta}؛ تغير عدم التماثل=${delta.imbalancePercentDelta} نقطة مئوية؛ تغير الامتداد=${delta.spanDelta}"
+            }
+            val evidence = axisEvidence.joinToString(" | ") +
+                "؛ التغطية اليسرى=${profileComparison.leftCoveragePercentDelta} نقطة مئوية" +
+                "؛ التغطية اليمنى=${profileComparison.rightCoveragePercentDelta} نقطة مئوية" +
+                "؛ فاصل USB الوسيط=${profileComparison.medianReportIntervalMsDelta}ms" +
+                "؛ P95=${profileComparison.p95ReportIntervalMsDelta}ms" +
+                "؛ MAD=${profileComparison.reportIntervalMadMsDelta}ms"
+            findings += StickOptimizationFinding(
+                "BEFORE_AFTER_PROFILE_DELTAS", StickOptimizationPriority.INFO, profileComparison.axes.keys.sorted(), evidence,
+                "هذه فروق رقمية مستقلة وليست حكمًا إجماليًا: زيادة المدى ليست دائمًا تحسنًا، وانخفاض عدم التماثل قد يكون أفضل. قارن كل محور وكرر الاختبار بالشروط نفسها. فروق USB تخص وصول التقارير إلى الهاتف ولا تقيس زمن استجابة اليد أو اللعبة."
+            )
         }
         return StickOptimizationAdvice(findings)
     }
