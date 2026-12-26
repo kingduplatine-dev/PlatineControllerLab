@@ -384,6 +384,7 @@ class MainActivity : Activity() {
                             ' | أقصى فرق: ' + Number(q.maximumDeviation).toFixed(1) +
                             ' | نوافذ مستبعدة بسبب توقيت USB: ' + q.timingExcludedWindowCount;
                         }
+                        result.textContent += '\\nالفواصل الزمنية غير الصالحة: ' + transient.invalidTimestampIntervalCount;
                         result.textContent += '\\n' + transient.explanation;
                       } else {
                         result.textContent += '\\nكشف الانحراف المتقطع: لا توجد عينات زمنية كافية أو عينات كافية قرب المركز.';
