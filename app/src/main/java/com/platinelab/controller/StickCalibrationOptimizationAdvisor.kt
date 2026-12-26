@@ -8,7 +8,7 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 
 /** Evidence-based read-only guidance. No score and no controller writes. */
 object StickCalibrationOptimizationAdvisor {
-    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null): StickOptimizationAdvice {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
         if (center != null) when (center.status) {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
@@ -68,6 +68,21 @@ object StickCalibrationOptimizationAdvisor {
                 "نفّذ دورات رجوع إضافية متطابقة لتحديد ما إذا كان الانحراف يتكرر."
             )
             else -> Unit
+        }
+        if (transientDrift != null) {
+            val affected = transientDrift.axes.filterValues {
+                it.status == TransientDriftStatus.POSSIBLE_TRANSIENT_OFFSET
+            }
+            if (affected.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "POSSIBLE_TRANSIENT_CENTER_OFFSET", StickOptimizationPriority.REVIEW,
+                    affected.keys.sorted(),
+                    affected.toSortedMap().map { (axis, value) ->
+                        "$axis: نوافذ شاذة=${value.outlierWindowCount}/${value.stableWindowCount}؛ أقصى فرق=${value.maximumDeviation}؛ نوافذ مستبعدة زمنيًا=${value.timingExcludedWindowCount}"
+                    }.joinToString(" | "),
+                    "أعد اختبار الثبات قرب المركز عدة مرات، وتحقق من انتظام وصول تقارير USB. لا تنفذ معايرة تلقائية اعتمادًا على هذا المؤشر وحده."
+                )
+            }
         }
         if (profileComparison != null) {
             val axisEvidence = profileComparison.axes.toSortedMap().map { (axis, delta) ->
