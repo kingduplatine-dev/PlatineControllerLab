@@ -584,7 +584,8 @@ class AndroidHidBridge(
                     rangeAdvice, angularAdvice, motionQuality,
                     center = centerAdvice,
                     returnRepeatability = returnAdvice,
-                    profileComparison = profileComparison
+                    profileComparison = profileComparison,
+                    transientDrift = transientDrift
                 )
             ))
             put("explanation", when {
