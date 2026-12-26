@@ -367,6 +367,28 @@ class MainActivity : Activity() {
                       } else {
                         result.textContent += '\\nبروتوكول الحركة: توقيت العينات غير كافٍ أو عدد العينات غير مكتمل.';
                       }
+                      if (data.sessionDrift) {
+                        const session = data.sessionDrift;
+                        const sessionLabels = {
+                          INSUFFICIENT_DATA: 'بيانات غير كافية',
+                          NO_SESSION_SHIFT: 'مستقر بين بداية ونهاية الجلسة',
+                          POSSIBLE_SESSION_SHIFT: 'تغير محتمل في مركز الجلسة'
+                        };
+                        result.textContent += '\\n\\nمقارنة مركز العصا بين بداية الجلسة ونهايتها:';
+                        for (const axis of ['LX','LY','RX','RY']) {
+                          const q = session.axes[axis];
+                          if (!q) continue;
+                          result.textContent += '\\n' + axis + ': ' + sessionLabels[q.status] +
+                            ' | البداية: ' + Number(q.startMedian).toFixed(1) +
+                            ' | النهاية: ' + Number(q.endMedian).toFixed(1) +
+                            ' | الفرق: ' + Number(q.delta).toFixed(1) +
+                            ' | العينات: ' + q.sampleCount;
+                        }
+                        result.textContent += '\\nالعينات المستبعدة قرب فجوات USB: ' + session.timingExcludedSampleCount +
+                          '\\n' + session.explanation;
+                      } else {
+                        result.textContent += '\\nمقارنة بداية/نهاية الجلسة: بيانات غير كافية أو مدة التسجيل أقل من 5 ثوانٍ.';
+                      }
                       if (data.transientDrift) {
                         const transient = data.transientDrift;
                         const statusLabels = {
