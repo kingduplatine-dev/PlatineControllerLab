@@ -68,7 +68,7 @@ class StickCalibrationOptimizationAdvisorTest {
         assertEquals("BEFORE_AFTER_PROFILE_DELTAS", finding.code)
         assertEquals(listOf("LX", "RY"), finding.axes)
         assertTrue(finding.evidence.contains("LX: مدى سالب=5.0"))
-        assertTrue(finding.evidence.contains("RY: مدى موجب=4.0"))
+        assertTrue(finding.evidence.contains("RY: مدى سالب=-1.0؛ مدى موجب=4.0"))
         assertTrue(finding.recommendation.contains("ليست حكمًا إجماليًا"))
         assertTrue(advice.readOnly)
     }
