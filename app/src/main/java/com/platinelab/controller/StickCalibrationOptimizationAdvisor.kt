@@ -28,7 +28,7 @@ object StickCalibrationOptimizationAdvisor {
             if (offsetAxes.isNotEmpty()) {
                 findings += StickOptimizationFinding(
                     "CENTER_OFFSET", StickOptimizationPriority.REVIEW, offsetAxes,
-                    "اختبار ثبات؛ عينات=" + center.sampleCount +
+                    "اختبار واحد؛ اختبار ثبات؛ عينات=" + center.sampleCount +
                         "؛ المحاور الصالحة=" + trustworthy.map { it.first }.joinToString() +
                         "؛ المحاور ذات الانحراف=" + offsetAxes.joinToString(),
                     "ظهر انحراف في المحاور الصالحة إحصائيًا فقط. كرر اختبار الثبات في جلسات مستقلة وتأكد من تكرر الانحراف على المحور نفسه قبل التفكير في معايرة المركز."
