@@ -40,6 +40,20 @@ class StickSessionDriftAnalyzerTest {
         assertNull(StickSessionDriftAnalyzer.analyze(broken))
     }
 
+    @Test fun rejectsSingleOutOfOrderTimestampInsteadOfSortingIt() {
+        val orderedWrong = samples().toMutableList()
+        val first = orderedWrong[150]
+        orderedWrong[150] = orderedWrong[151]
+        orderedWrong[151] = first
+        assertNull(StickSessionDriftAnalyzer.analyze(orderedWrong))
+    }
+
+    @Test fun rejectsDuplicateTimestamp() {
+        val duplicate = samples().toMutableList()
+        duplicate[151] = duplicate[151].copy(capturedAtNanos = duplicate[150].capturedAtNanos)
+        assertNull(StickSessionDriftAnalyzer.analyze(duplicate))
+    }
+
     @Test fun doesNotTreatLargeMovementAsCenterShift() {
         val moved = samples().mapIndexed { index, sample ->
             if (index in 240..299) sample.copy(leftX = 180) else sample
