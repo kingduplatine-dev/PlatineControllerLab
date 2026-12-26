@@ -145,15 +145,15 @@ object StickMotionQualityAnalyzer {
             "fast" to (4_000L..8_000L)
         )
         val phases = phaseWindows.mapValues { (_, window) ->
-            axisValues.mapValues { (_, values) ->
-                val phaseSamples = samples.filter { sample ->
-                    sample.capturedAtNanos > 0L &&
-                        (sample.capturedAtNanos - firstTimestamp) / 1_000_000L in window
-                }
-                val phaseValues = when (values) {
-                    axisValues.getValue("LX") -> phaseSamples.map { it.leftX }
-                    axisValues.getValue("LY") -> phaseSamples.map { it.leftY }
-                    axisValues.getValue("RX") -> phaseSamples.map { it.rightX }
+            val phaseSamples = samples.filter { sample ->
+                sample.capturedAtNanos > 0L &&
+                    (sample.capturedAtNanos - firstTimestamp) / 1_000_000L in window
+            }
+            axisValues.keys.associateWith { name ->
+                val phaseValues = when (name) {
+                    "LX" -> phaseSamples.map { it.leftX }
+                    "LY" -> phaseSamples.map { it.leftY }
+                    "RX" -> phaseSamples.map { it.rightX }
                     else -> phaseSamples.map { it.rightY }
                 }
                 analyzeMovementAxis(phaseSamples, phaseValues)
