@@ -5,6 +5,37 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StickCalibrationComparisonAnalyzerTest {
+    private fun axisComparison(
+        offsetImprovement: Double = 0.0,
+        noiseImprovement: Double = 0.0,
+        beforeRange: Int = 4,
+        afterRange: Int = 4
+    ) = CalibrationAxisComparison(
+        beforeAbsoluteOffset = 3.0,
+        afterAbsoluteOffset = 3.0 - offsetImprovement,
+        offsetImprovement = offsetImprovement,
+        beforeNoiseMad = 2.0,
+        afterNoiseMad = 2.0 - noiseImprovement,
+        noiseImprovement = noiseImprovement,
+        beforeRange = beforeRange,
+        afterRange = afterRange
+    )
+
+    @Test fun perAxisStatusUsesStrictOffsetAndNoiseThresholds() {
+        assertEquals(CalibrationAxisComparisonStatus.UNCHANGED, axisComparison(offsetImprovement = 0.5).status)
+        assertEquals(CalibrationAxisComparisonStatus.IMPROVED, axisComparison(offsetImprovement = 0.51).status)
+        assertEquals(CalibrationAxisComparisonStatus.UNCHANGED, axisComparison(noiseImprovement = -0.25).status)
+        assertEquals(CalibrationAxisComparisonStatus.REGRESSED, axisComparison(noiseImprovement = -0.26).status)
+    }
+
+    @Test fun perAxisStatusTreatsRangeChangeAndConflictingMetricsConsistently() {
+        assertEquals(CalibrationAxisComparisonStatus.IMPROVED, axisComparison(beforeRange = 5, afterRange = 4).status)
+        assertEquals(CalibrationAxisComparisonStatus.REGRESSED, axisComparison(beforeRange = 4, afterRange = 5).status)
+        assertEquals(
+            CalibrationAxisComparisonStatus.MIXED,
+            axisComparison(offsetImprovement = 0.6, noiseImprovement = -0.3).status
+        )
+    }
     private fun capture(x: Int, y: Int = 127, count: Int = 120) =
         StickCalibrationAdvisor.analyze(List(count) { DualSenseStickSample(x, y, 128, 127) })
 
