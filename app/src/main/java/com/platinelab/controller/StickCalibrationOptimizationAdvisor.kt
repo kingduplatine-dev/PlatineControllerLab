@@ -96,7 +96,7 @@ object StickCalibrationOptimizationAdvisor {
                     "REPEATED_TRANSIENT_CENTER_OFFSET", StickOptimizationPriority.REVIEW,
                     repeated.keys.sorted(),
                     repeated.toSortedMap().map { (axis, value) ->
-                        "$axis: ظهر المؤشر في ${value.affectedCaptureCount} من ${value.captureCount} اختبارات مستقلة"
+                        "$axis: ظهر المؤشر في ${value.affectedCaptureCount} من ${value.validCaptureCount} اختبارات صالحة (${value.captureCount} إجمالًا)"
                     }.joinToString(" | "),
                     "تكرر الانحراف المتقطع على المحور نفسه عبر اختبارات مستقلة. أعد اختبار المركز الثابت والرجوع، وافحص ثبات اليد ميكانيكيًا قبل أي تعديل. هذا لا يثبت وحده تلف المستشعر."
                 )
