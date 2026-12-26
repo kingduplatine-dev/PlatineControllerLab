@@ -44,6 +44,16 @@ object StickTransientDriftAnalyzer {
         val medianInterval = median(intervals)
         if (medianInterval <= 0.0) return null
         val firstTime = samples.firstOrNull { it.capturedAtNanos > 0L }?.capturedAtNanos ?: return null
+        val gapWindowIndices = mutableSetOf<Long>()
+        samples.zipWithNext().forEach { (a, b) ->
+            if (a.capturedAtNanos > 0L && b.capturedAtNanos > a.capturedAtNanos) {
+                val intervalMs = (b.capturedAtNanos - a.capturedAtNanos) / 1_000_000.0
+                if (intervalMs > medianInterval * 2.5) {
+                    gapWindowIndices += (a.capturedAtNanos - firstTime) / (WINDOW_MS * 1_000_000L)
+                    gapWindowIndices += (b.capturedAtNanos - firstTime) / (WINDOW_MS * 1_000_000L)
+                }
+            }
+        }
         val axes = linkedMapOf<String, AxisTransientDrift>()
         data class AxisSpec(val name: String, val read: (DualSenseStickSample) -> Int)
         data class StickSpec(val x: AxisSpec, val y: AxisSpec)
@@ -63,10 +73,10 @@ object StickTransientDriftAnalyzer {
                 val value = axis.read
                 val medians = mutableListOf<Double>()
                 var timingExcluded = 0
-                grouped.values.forEach { window ->
+                grouped.forEach { (windowIndex, window) ->
                     if (window.size < MIN_SAMPLES_PER_WINDOW) return@forEach
                     val ordered = window.sortedBy { it.capturedAtNanos }
-                    val hasGap = ordered.zipWithNext().any { (a, b) ->
+                    val hasGap = windowIndex in gapWindowIndices || ordered.zipWithNext().any { (a, b) ->
                         (b.capturedAtNanos - a.capturedAtNanos) / 1_000_000.0 > medianInterval * 2.5
                     }
                     if (hasGap) {
