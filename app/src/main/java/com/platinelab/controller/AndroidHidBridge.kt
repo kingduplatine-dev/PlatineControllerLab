@@ -662,6 +662,9 @@ class AndroidHidBridge(
             val centerAdvice = lastCompletedCenterAdvice.takeIf {
                 currentControllerKey != null && lastCompletedCenterControllerKey == currentControllerKey
             }
+            val centerRepeatability = currentControllerKey?.let { key ->
+                StickCenterOffsetRepeatabilityAnalyzer.analyze(loadCenterOffsetCaptures(key))
+            }
             val profileComparison = if (elapsed >= 8_000L && motionProfile != null && currentControllerKey != null) {
                 val savedProfile = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
                     .getString("motion_profile_v1_$currentControllerKey", null)
@@ -677,7 +680,8 @@ class AndroidHidBridge(
                     transientDrift = transientDrift,
                     transientDriftRepeatability = transientRepeatability,
                     sessionDrift = sessionDrift,
-                    sessionDriftRepeatability = sessionRepeatability
+                    sessionDriftRepeatability = sessionRepeatability,
+                    centerRepeatability = centerRepeatability
                 )
             ))
             put("explanation", when {
@@ -757,6 +761,10 @@ class AndroidHidBridge(
             ) && advice != null) {
             lastCompletedCenterAdvice = advice
             lastCompletedCenterControllerKey = controllerBaselineKey()
+            if (advice.status == StickAdviceStatus.CENTERED ||
+                advice.status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET) {
+                recordCenterOffsetCapture(stickSessionCaptureStartedAtEpochMs, advice)
+            }
         }
         return JSONObject().apply {
             put("sampleCount", snapshot.size)
@@ -988,6 +996,35 @@ class AndroidHidBridge(
     }
 
 
+    private fun recordCenterOffsetCapture(startedAt: Long, advice: StickCalibrationAdvice) {
+        if (startedAt <= 0L) return
+        val key = controllerBaselineKey() ?: return
+        val prefs = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+        val storageKey = "center_offset_history_v1_$key"
+        val history = runCatching { JSONArray(prefs.getString(storageKey, "[]") ?: "[]") }.getOrDefault(JSONArray())
+        for (index in 0 until history.length()) {
+            if (runCatching { history.getJSONObject(index).optLong("startedAt") == startedAt }.getOrDefault(false)) return
+        }
+        history.put(JSONObject().apply {
+            put("startedAt", startedAt)
+            put("advice", centerAdviceToJson(advice))
+        })
+        while (history.length() > 5) history.remove(0)
+        prefs.edit().putString(storageKey, history.toString()).apply()
+    }
+
+    private fun loadCenterOffsetCaptures(key: String): List<CenterOffsetCapture> {
+        val prefs = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+        val history = runCatching {
+            JSONArray(prefs.getString("center_offset_history_v1_$key", "[]") ?: "[]")
+        }.getOrDefault(JSONArray())
+        return (0 until history.length()).mapNotNull { index ->
+            runCatching {
+                val item = history.getJSONObject(index)
+                CenterOffsetCapture(item.getLong("startedAt"), centerAdviceFromJson(item.getJSONObject("advice")))
+            }.getOrNull()
+        }
+    }
     private fun recordSessionDriftCapture(startedAt: Long, advice: StickSessionDriftAdvice) {
         val hasValidAxis = advice.axes.values.any {
             it.status == SessionDriftStatus.NO_SESSION_SHIFT ||
