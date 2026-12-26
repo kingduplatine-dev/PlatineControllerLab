@@ -1,5 +1,6 @@
 package com.platinelab.controller
 
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 enum class SessionDriftStatus { INSUFFICIENT_DATA, NO_SESSION_SHIFT, POSSIBLE_SESSION_SHIFT }
@@ -16,14 +17,16 @@ data class StickSessionDriftAdvice(
     val durationMs: Long,
     val sampleCount: Int,
     val invalidTimestampIntervalCount: Int,
+    val timingExcludedSampleCount: Int,
     val axes: Map<String, AxisSessionDrift>,
     val explanation: String
 )
 
 /**
  * Compares stationary, near-center samples from the beginning and end of one
- * capture. It is diagnostic only: temperature, handling and host timing can
- * affect readings; it does not prove a hardware fault or measure latency.
+ * capture. Each stick is assessed independently. Samples adjacent to large
+ * host-side timing gaps are excluded; this is diagnostic, not a sensor or
+ * controller-latency measurement.
  */
 object StickSessionDriftAnalyzer {
     const val MIN_TOTAL_SAMPLES = 100
@@ -32,42 +35,72 @@ object StickSessionDriftAnalyzer {
     const val CENTER_RADIUS_LIMIT = 24.0
     const val MIN_SHIFT = 3.0
     private const val EDGE_FRACTION = 0.20
+    private const val MAX_GAP_MULTIPLIER = 2.5
 
     fun analyze(samples: List<DualSenseStickSample>): StickSessionDriftAdvice? {
         if (samples.size < MIN_TOTAL_SAMPLES) return null
-        val validTimes = samples.zipWithNext().map { (a, b) ->
-            a.capturedAtNanos > 0L && b.capturedAtNanos > a.capturedAtNanos
+        val invalid = samples.zipWithNext().count { (a, b) ->
+            a.capturedAtNanos <= 0L || b.capturedAtNanos <= a.capturedAtNanos
         }
-        val invalid = validTimes.count { !it }
-        if (invalid > maxOf(3, (validTimes.size * 0.05).toInt())) return null
+        if (invalid > maxOf(3, ((samples.size - 1) * 0.05).toInt())) return null
         if (samples.any { it.capturedAtNanos <= 0L }) return null
         val ordered = samples.sortedBy { it.capturedAtNanos }
-        if (ordered.zipWithNext().any { (a,b) -> b.capturedAtNanos <= a.capturedAtNanos }) return null
-        val durationMs = (ordered.last().capturedAtNanos - ordered.first().capturedAtNanos) / 1_000_000L
-        if (durationMs < MIN_DURATION_MS) return null
-        val startCutoff = ordered.first().capturedAtNanos + ((ordered.last().capturedAtNanos - ordered.first().capturedAtNanos) * EDGE_FRACTION).toLong()
-        val endCutoff = ordered.last().capturedAtNanos - ((ordered.last().capturedAtNanos - ordered.first().capturedAtNanos) * EDGE_FRACTION).toLong()
-        val nearCenter = ordered.filter {
-            sqrt((it.leftX - 127.5) * (it.leftX - 127.5) + (it.leftY - 127.5) * (it.leftY - 127.5)) <= CENTER_RADIUS_LIMIT &&
-            sqrt((it.rightX - 127.5) * (it.rightX - 127.5) + (it.rightY - 127.5) * (it.rightY - 127.5)) <= CENTER_RADIUS_LIMIT
-        }
-        val start = nearCenter.filter { it.capturedAtNanos <= startCutoff }
-        val end = nearCenter.filter { it.capturedAtNanos >= endCutoff }
-        val readers = listOf("LX" to { s: DualSenseStickSample -> s.leftX }, "LY" to { s: DualSenseStickSample -> s.leftY },
-            "RX" to { s: DualSenseStickSample -> s.rightX }, "RY" to { s: DualSenseStickSample -> s.rightY })
-        val axes = readers.associate { (name, read) ->
-            val first = start.map { read(it).toDouble() }.sorted()
-            val last = end.map { read(it).toDouble() }.sorted()
-            if (first.size < MIN_EDGE_SAMPLES || last.size < MIN_EDGE_SAMPLES) {
-                name to AxisSessionDrift(0.0, 0.0, 0.0, minOf(first.size, last.size), SessionDriftStatus.INSUFFICIENT_DATA)
-            } else {
-                val a = median(first); val b = median(last); val delta = b - a
-                name to AxisSessionDrift(a, b, delta, first.size + last.size,
-                    if (kotlin.math.abs(delta) >= MIN_SHIFT) SessionDriftStatus.POSSIBLE_SESSION_SHIFT else SessionDriftStatus.NO_SESSION_SHIFT)
+        if (ordered.zipWithNext().any { (a, b) -> b.capturedAtNanos <= a.capturedAtNanos }) return null
+
+        val intervals = ordered.zipWithNext().map { (a, b) ->
+            (b.capturedAtNanos - a.capturedAtNanos) / 1_000_000.0
+        }.sorted()
+        if (intervals.size < 30) return null
+        val medianInterval = median(intervals)
+        if (!medianInterval.isFinite() || medianInterval <= 0.0) return null
+
+        val excludedIndices = mutableSetOf<Int>()
+        ordered.zipWithNext().forEachIndexed { index, (a, b) ->
+            val intervalMs = (b.capturedAtNanos - a.capturedAtNanos) / 1_000_000.0
+            if (intervalMs > medianInterval * MAX_GAP_MULTIPLIER) {
+                excludedIndices += index
+                excludedIndices += index + 1
             }
         }
-        return StickSessionDriftAdvice(durationMs, samples.size, invalid, axes,
-            "مقارنة تشخيصية بين أول وآخر 20% من التسجيل أثناء قرب العصوين من المركز. التغير المحتمل لا يثبت عطلًا؛ قد يتأثر بالحرارة أو الإمساك أو ظروف الالتقاط. توقيت USB يخص وصول التقارير للهاتف فقط.")
+        val durationNanos = ordered.last().capturedAtNanos - ordered.first().capturedAtNanos
+        val durationMs = durationNanos / 1_000_000L
+        if (durationMs < MIN_DURATION_MS) return null
+        val startCutoff = ordered.first().capturedAtNanos + (durationNanos * EDGE_FRACTION).toLong()
+        val endCutoff = ordered.last().capturedAtNanos - (durationNanos * EDGE_FRACTION).toLong()
+
+        val stickSpecs = listOf(
+            Triple("L", { s: DualSenseStickSample -> s.leftX }, { s: DualSenseStickSample -> s.leftY }),
+            Triple("R", { s: DualSenseStickSample -> s.rightX }, { s: DualSenseStickSample -> s.rightY })
+        )
+        val axes = linkedMapOf<String, AxisSessionDrift>()
+        for ((prefix, readX, readY) in stickSpecs) {
+            val eligible = ordered.withIndex().filter { (index, sample) ->
+                index !in excludedIndices &&
+                    sqrt((readX(sample) - 127.5) * (readX(sample) - 127.5) +
+                        (readY(sample) - 127.5) * (readY(sample) - 127.5)) <= CENTER_RADIUS_LIMIT
+            }
+            for ((suffix, read) in listOf("X" to readX, "Y" to readY)) {
+                val first = eligible.filter { it.value.capturedAtNanos <= startCutoff }
+                    .map { read(it.value).toDouble() }.sorted()
+                val last = eligible.filter { it.value.capturedAtNanos >= endCutoff }
+                    .map { read(it.value).toDouble() }.sorted()
+                val name = prefix + suffix
+                axes[name] = if (first.size < MIN_EDGE_SAMPLES || last.size < MIN_EDGE_SAMPLES) {
+                    AxisSessionDrift(0.0, 0.0, 0.0, minOf(first.size, last.size), SessionDriftStatus.INSUFFICIENT_DATA)
+                } else {
+                    val start = median(first)
+                    val end = median(last)
+                    val delta = end - start
+                    AxisSessionDrift(start, end, delta, first.size + last.size,
+                        if (abs(delta) >= MIN_SHIFT) SessionDriftStatus.POSSIBLE_SESSION_SHIFT
+                        else SessionDriftStatus.NO_SESSION_SHIFT)
+                }
+            }
+        }
+        return StickSessionDriftAdvice(
+            durationMs, samples.size, invalid, excludedIndices.size, axes,
+            "مقارنة بين أول وآخر 20% من التسجيل. كل عصا تُحلل مستقلة، وتُستبعد العينات المجاورة لفجوات توقيت USB الكبيرة ('$'{excludedIndices.size} عينة). التغير المحتمل لا يثبت عطلًا؛ قد تؤثر الحرارة أو طريقة الإمساك. توقيت USB يصف وصول التقارير للهاتف فقط."
+        )
     }
 
     private fun median(values: List<Double>): Double {
