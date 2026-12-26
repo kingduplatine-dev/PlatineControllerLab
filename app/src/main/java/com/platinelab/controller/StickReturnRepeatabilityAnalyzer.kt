@@ -65,11 +65,12 @@ object StickReturnRepeatabilityAnalyzer {
             }
             eligibleStatus && completeCapture && validAxes && statusMatchesMeasurements
         }
+        val excludedCycles = cycles.size - valid.size
         if (valid.size < MIN_VALID_CYCLES) {
             return StickReturnRepeatabilityResult(
                 StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES,
                 cycles.size, valid.size, 0, emptyMap(),
-                "يلزم 3 دورات صالحة على الأقل؛ الدورات غير المستقرة أو ناقصة العينات لا تدخل في المقارنة."
+                "يلزم 3 دورات صالحة على الأقل؛ الصالح: ${valid.size}، المستبعد: $excludedCycles من أصل ${cycles.size}. الدورات غير المستقرة أو ناقصة العينات أو المتناقضة لا تدخل في المقارنة."
             )
         }
 
@@ -89,7 +90,7 @@ object StickReturnRepeatabilityAnalyzer {
             return StickReturnRepeatabilityResult(
                 StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES,
                 cycles.size, valid.size, 0, axisResults,
-                "بعض الدورات لا تحتوي على بيانات المحاور كاملة؛ أعد الاختبار."
+                "بعض الدورات لا تحتوي على بيانات المحاور كاملة؛ أعد الاختبار. الصالح: ${valid.size}، المستبعد: $excludedCycles من أصل ${cycles.size}."
             )
         }
 
@@ -118,8 +119,10 @@ object StickReturnRepeatabilityAnalyzer {
             StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES ->
                 "الدورات الصالحة غير كافية."
         }
+        val transparentExplanation =
+            "$explanation الصالح: ${valid.size}، المستبعد: $excludedCycles من أصل ${cycles.size}."
         return StickReturnRepeatabilityResult(
-            status, cycles.size, valid.size, affectedCycles, axisResults, explanation
+            status, cycles.size, valid.size, affectedCycles, axisResults, transparentExplanation
         )
     }
 }
