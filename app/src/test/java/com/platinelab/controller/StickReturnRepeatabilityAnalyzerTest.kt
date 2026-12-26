@@ -98,4 +98,25 @@ class StickReturnRepeatabilityAnalyzerTest {
         assertEquals(2, result.validCycles)
     }
 
+
+    @Test fun rejectsCaptureWhenDeltaDoesNotMatchRecordedMedians() {
+        val inconsistent = cycle(0.0).copy(
+            axes = cycle(0.0).axes + ("LX" to StickReturnAxisResult(128.0, 128.0, 5.0))
+        )
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(inconsistent, cycle(0.0), cycle(0.0), cycle(0.0))
+        )
+        assertEquals(StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES, result.status)
+        assertEquals(3, result.validCycles)
+    }
+
+    @Test fun rejectsCaptureWhoseStatusContradictsItsAxisMeasurements() {
+        val inconsistent = cycle(4.0).copy(status = StickReturnStatus.CONSISTENT_RETURN)
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(inconsistent, cycle(0.0), cycle(0.0), cycle(0.0))
+        )
+        assertEquals(StickReturnRepeatabilityStatus.REPEATABLE, result.status)
+        assertEquals(3, result.validCycles)
+    }
+
 }
