@@ -8,7 +8,7 @@ data class StickOptimizationAdvice(val findings: List<StickOptimizationFinding>,
 
 /** Evidence-based read-only guidance. No score and no controller writes. */
 object StickCalibrationOptimizationAdvisor {
-    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null): StickOptimizationAdvice {
+    fun analyze(range: StickSweepRangeAdvice?, angular: DualStickAngularCoverageAdvice?, motion: StickMotionQualityAdvice?, center: StickCalibrationAdvice? = null, returnRepeatability: StickReturnRepeatabilityResult? = null, profileComparison: StickMotionProfileComparison? = null, transientDrift: StickTransientDriftAdvice? = null, transientDriftRepeatability: StickTransientDriftRepeatabilityAdvice? = null, sessionDrift: StickSessionDriftAdvice? = null): StickOptimizationAdvice {
         val findings = mutableListOf<StickOptimizationFinding>()
         if (center != null) when (center.status) {
             StickAdviceStatus.POSSIBLE_CENTER_OFFSET -> {
@@ -108,6 +108,20 @@ object StickCalibrationOptimizationAdvisor {
                         "$axis: ظهر مرة واحدة من ${value.captureCount} اختبارات"
                     }.joinToString(" | "),
                     "المؤشر ظهر في اختبار واحد فقط حتى الآن؛ أعد القياس في جلسات مستقلة قبل اتخاذ أي قرار معايرة."
+                )
+            }
+        }
+
+        if (sessionDrift != null) {
+            val shifted = sessionDrift.axes.filterValues { it.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT }
+            if (shifted.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "POSSIBLE_SESSION_CENTER_SHIFT", StickOptimizationPriority.REVIEW,
+                    shifted.keys.sorted(),
+                    shifted.toSortedMap().map { (axis, value) ->
+                        "$axis: بداية=${value.startMedian}؛ نهاية=${value.endMedian}؛ الفرق=${value.delta}"
+                    }.joinToString(" | "),
+                    "ظهر تغير بين بداية ونهاية التسجيل قرب المركز. أعد الاختبار بعد راحة قصيرة وبظروف مماثلة؛ لا تنفذ معايرة تلقائية. قد تؤثر الحرارة أو طريقة الإمساك في النتيجة."
                 )
             }
         }
