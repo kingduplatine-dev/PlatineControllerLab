@@ -3,6 +3,8 @@ package com.platinelab.controller
 import kotlin.math.abs
 
 /** Read-only comparison of two valid stationary center captures. */
+enum class CalibrationAxisComparisonStatus { IMPROVED, REGRESSED, MIXED, UNCHANGED }
+
 enum class CalibrationComparisonStatus {
     INCOMPARABLE,
     IMPROVED,
@@ -20,7 +22,23 @@ data class CalibrationAxisComparison(
     val noiseImprovement: Double,
     val beforeRange: Int,
     val afterRange: Int
-)
+) {
+    /** Canonical per-axis interpretation shared by aggregate analysis and the UI. */
+    val status: CalibrationAxisComparisonStatus
+        get() {
+            val rangeImprovement = beforeRange - afterRange
+            val positive = offsetImprovement > 0.5 ||
+                noiseImprovement > 0.25 || rangeImprovement >= 1
+            val negative = offsetImprovement < -0.5 ||
+                noiseImprovement < -0.25 || rangeImprovement <= -1
+            return when {
+                positive && negative -> CalibrationAxisComparisonStatus.MIXED
+                positive -> CalibrationAxisComparisonStatus.IMPROVED
+                negative -> CalibrationAxisComparisonStatus.REGRESSED
+                else -> CalibrationAxisComparisonStatus.UNCHANGED
+            }
+        }
+}
 
 data class StickCalibrationComparison(
     val status: CalibrationComparisonStatus,
@@ -38,10 +56,6 @@ data class StickCalibrationComparison(
  * Both captures must independently pass the advisor's stationary-quality gates.
  */
 object StickCalibrationComparisonAnalyzer {
-    private const val OFFSET_EPSILON = 0.5
-    private const val NOISE_EPSILON = 0.25
-    private const val RANGE_EPSILON = 1
-
     fun analyze(
         before: StickCalibrationAdvice?,
         after: StickCalibrationAdvice?
@@ -80,16 +94,11 @@ object StickCalibrationComparisonAnalyzer {
         var unchanged = 0
         var mixed = 0
         comparisons.values.forEach { axis ->
-            val offsetDelta = axis.offsetImprovement
-            val noiseDelta = axis.noiseImprovement
-            val rangeDelta = axis.beforeRange - axis.afterRange
-            val positive = offsetDelta > OFFSET_EPSILON || noiseDelta > NOISE_EPSILON || rangeDelta >= RANGE_EPSILON
-            val negative = offsetDelta < -OFFSET_EPSILON || noiseDelta < -NOISE_EPSILON || rangeDelta <= -RANGE_EPSILON
-            when {
-                positive && !negative -> improved++
-                negative && !positive -> regressed++
-                positive && negative -> mixed++
-                else -> unchanged++
+            when (axis.status) {
+                CalibrationAxisComparisonStatus.IMPROVED -> improved++
+                CalibrationAxisComparisonStatus.REGRESSED -> regressed++
+                CalibrationAxisComparisonStatus.MIXED -> mixed++
+                CalibrationAxisComparisonStatus.UNCHANGED -> unchanged++
             }
         }
         val status = when {
