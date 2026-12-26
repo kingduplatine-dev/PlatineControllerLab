@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -51,6 +52,7 @@ class AndroidHidBridge(
     @Volatile private var lastCompletedCenterControllerKey: String? = null
     @Volatile private var lastCompletedMotionProfile: StickMotionProfileSnapshot? = null
     @Volatile private var stickMotionCaptureStartedAtEpochMs: Long = 0L
+    @Volatile private var stickSessionCaptureStartedAtEpochMs: Long = 0L
     private val completedTransientDriftCaptures = mutableListOf<TransientDriftCapture>()
     @Volatile private var completedTransientDriftControllerKey: String? = null
     @Volatile private var lastRecordedTransientCaptureAtEpochMs: Long = 0L
@@ -271,6 +273,7 @@ class AndroidHidBridge(
             stickReturnPhase = 0
             lastCompletedCenterAdvice = null
             lastCompletedMotionProfile = null
+            stickSessionCaptureStartedAtEpochMs = System.currentTimeMillis()
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = false
             stickDiagnosticActive = true
@@ -590,6 +593,26 @@ class AndroidHidBridge(
             } } ?: JSONObject.NULL)
 
             val sessionDrift = if (elapsed >= StickSessionDriftAnalyzer.MIN_DURATION_MS) StickSessionDriftAnalyzer.analyze(snapshot) else null
+            val sessionRepeatability = if (sessionDrift != null &&
+                stickSessionCaptureStartedAtEpochMs > 0L) {
+                recordSessionDriftCapture(stickSessionCaptureStartedAtEpochMs, sessionDrift)
+                val key = controllerBaselineKey()
+                if (key != null) StickSessionDriftRepeatabilityAnalyzer.analyze(loadSessionDriftCaptures(key)) else null
+            } else null
+            put("sessionDriftRepeatability", sessionRepeatability?.let { repeatability -> JSONObject().apply {
+                put("captureCount", repeatability.captureCount)
+                put("explanation", repeatability.explanation)
+                put("axes", JSONObject().apply {
+                    repeatability.axes.forEach { (name, axis) ->
+                        put(name, JSONObject().apply {
+                            put("captureCount", axis.captureCount)
+                            put("validCaptureCount", axis.validCaptureCount)
+                            put("affectedCaptureCount", axis.affectedCaptureCount)
+                            put("status", axis.status.name)
+                        })
+                    }
+                })
+            } } ?: JSONObject.NULL)
             put("sessionDrift", sessionDrift?.let { advice -> JSONObject().apply {
                 put("durationMs", advice.durationMs)
                 put("sampleCount", advice.sampleCount)
@@ -650,7 +673,8 @@ class AndroidHidBridge(
                     profileComparison = profileComparison,
                     transientDrift = transientDrift,
                     transientDriftRepeatability = transientRepeatability,
-                    sessionDrift = sessionDrift
+                    sessionDrift = sessionDrift,
+                    sessionDriftRepeatability = sessionRepeatability
                 )
             ))
             put("explanation", when {
@@ -952,6 +976,66 @@ class AndroidHidBridge(
             reportIntervalMadMs = json.getDouble("reportIntervalMadMs"),
             captureStartedAtEpochMs = json.getLong("captureStartedAtEpochMs")
         )
+    }
+
+
+    private fun recordSessionDriftCapture(startedAt: Long, advice: StickSessionDriftAdvice) {
+        val key = controllerBaselineKey() ?: return
+        val prefs = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+        val storageKey = "session_drift_history_v1_$key"
+        val history = runCatching { JSONArray(prefs.getString(storageKey, "[]") ?: "[]") }
+            .getOrDefault(JSONArray())
+        for (index in 0 until history.length()) {
+            if (runCatching { history.getJSONObject(index).optLong("startedAt") == startedAt }.getOrDefault(false)) return
+        }
+        history.put(JSONObject().apply {
+            put("startedAt", startedAt)
+            put("durationMs", advice.durationMs)
+            put("sampleCount", advice.sampleCount)
+            put("invalidTimestampIntervalCount", advice.invalidTimestampIntervalCount)
+            put("timingExcludedSampleCount", advice.timingExcludedSampleCount)
+            put("axes", JSONObject().apply {
+                advice.axes.forEach { (name, axis) ->
+                    put(name, JSONObject().apply {
+                        put("startMedian", axis.startMedian)
+                        put("endMedian", axis.endMedian)
+                        put("delta", axis.delta)
+                        put("sampleCount", axis.sampleCount)
+                        put("status", axis.status.name)
+                    })
+                }
+            })
+        })
+        while (history.length() > 5) history.remove(0)
+        prefs.edit().putString(storageKey, history.toString()).apply()
+    }
+
+    private fun loadSessionDriftCaptures(key: String): List<SessionDriftCapture> {
+        val prefs = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
+        val history = runCatching {
+            JSONArray(prefs.getString("session_drift_history_v1_$key", "[]") ?: "[]")
+        }.getOrDefault(JSONArray())
+        return (0 until history.length()).mapNotNull { index ->
+            runCatching {
+                val item = history.getJSONObject(index)
+                val axesJson = item.getJSONObject("axes")
+                val axes = listOf("LX", "LY", "RX", "RY").associateWith { name ->
+                    val axis = axesJson.getJSONObject(name)
+                    AxisSessionDrift(
+                        axis.getDouble("startMedian"), axis.getDouble("endMedian"),
+                        axis.getDouble("delta"), axis.getInt("sampleCount"),
+                        SessionDriftStatus.valueOf(axis.getString("status"))
+                    )
+                }
+                val advice = StickSessionDriftAdvice(
+                    item.getLong("durationMs"), item.getInt("sampleCount"),
+                    item.getInt("invalidTimestampIntervalCount"),
+                    item.getInt("timingExcludedSampleCount"), axes,
+                    "اختبار جلسة محفوظ محليًا لهذه اليد."
+                )
+                SessionDriftCapture(item.getLong("startedAt"), advice)
+            }.getOrNull()
+        }
     }
 
     private fun controllerBaselineKey(): String? {
