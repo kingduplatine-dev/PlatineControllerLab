@@ -84,4 +84,18 @@ class StickReturnRepeatabilityAnalyzerTest {
         assertEquals(1, result.axes.getValue("LY").offsetCycles)
         assertEquals(1, result.axes.getValue("RX").offsetCycles)
     }
+
+    @Test fun rejectsIncompleteOrNonFiniteCapturesBeforeCountingCycles() {
+        val tooFewSamples = cycle(0.0).copy(sampleCountBaseline = StickReturnAnalyzer.MIN_SAMPLES - 1)
+        val missingAxis = cycle(0.0).copy(axes = cycle(0.0).axes - "RY")
+        val nonFiniteAxis = cycle(0.0).copy(
+            axes = cycle(0.0).axes + ("LX" to StickReturnAxisResult(128.0, 128.0, Double.NaN))
+        )
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(tooFewSamples, missingAxis, nonFiniteAxis, cycle(0.0), cycle(0.0))
+        )
+        assertEquals(StickReturnRepeatabilityStatus.INSUFFICIENT_CYCLES, result.status)
+        assertEquals(2, result.validCycles)
+    }
+
 }
