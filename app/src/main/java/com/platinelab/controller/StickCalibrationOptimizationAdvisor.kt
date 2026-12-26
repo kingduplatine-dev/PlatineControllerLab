@@ -160,6 +160,17 @@ object StickCalibrationOptimizationAdvisor {
         }
 
         if (sessionDrift != null) {
+            val transient = sessionDrift.axes.filterValues { it.status == SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT }
+            if (transient.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "POSSIBLE_TRANSIENT_SESSION_SHIFT", StickOptimizationPriority.REVIEW,
+                    transient.keys.sorted(),
+                    transient.toSortedMap().map { (axis, value) ->
+                        "$axis: تغير نهاية الجلسة لم يستمر بالاتجاه نفسه في نافذتي التحقق؛ delta=${value.delta}"
+                    }.joinToString("; "),
+                    "ظهر تغير قرب نهاية التسجيل لكنه لم يثبت استمراره في نافذتين متتاليتين. أعد اختبار الثبات دون لمس العصا قبل اعتباره انحرافًا مستمرًا."
+                )
+            }
             val shifted = sessionDrift.axes.filterValues { it.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT }
             if (shifted.isNotEmpty()) {
                 findings += StickOptimizationFinding(
