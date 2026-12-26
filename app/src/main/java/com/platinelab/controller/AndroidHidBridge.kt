@@ -296,6 +296,7 @@ class AndroidHidBridge(
             stickReturnPhase = 0
             lastCompletedMotionProfile = null
             stickMotionCaptureStartedAtEpochMs = System.currentTimeMillis()
+            stickSessionCaptureStartedAtEpochMs = 0L
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickMotionDiagnosticActive = true
             stickDiagnosticActive = true
@@ -313,6 +314,7 @@ class AndroidHidBridge(
             stickSamples.clear()
             stickReturnBaseline = emptyList()
             stickReturnPhase = 1
+            stickSessionCaptureStartedAtEpochMs = 0L
             stickReturnResultRecorded = false
             lastCompletedMotionProfile = null
             stickMotionDiagnosticActive = false
@@ -353,6 +355,7 @@ class AndroidHidBridge(
             stickSamples.clear()
             stickDiagnosticStartedAt = SystemClock.elapsedRealtime()
             stickReturnPhase = 3
+            stickSessionCaptureStartedAtEpochMs = 0L
             stickDiagnosticActive = true
         }
         return true
@@ -980,6 +983,11 @@ class AndroidHidBridge(
 
 
     private fun recordSessionDriftCapture(startedAt: Long, advice: StickSessionDriftAdvice) {
+        val hasValidAxis = advice.axes.values.any {
+            it.status == SessionDriftStatus.NO_SESSION_SHIFT ||
+                it.status == SessionDriftStatus.POSSIBLE_SESSION_SHIFT
+        }
+        if (!hasValidAxis) return
         val key = controllerBaselineKey() ?: return
         val prefs = activity.getSharedPreferences("platine_stick_baselines_v1", Context.MODE_PRIVATE)
         val storageKey = "session_drift_history_v1_$key"
