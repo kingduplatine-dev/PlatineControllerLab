@@ -37,6 +37,17 @@ class StickSessionDriftRepeatabilityAnalyzerTest {
         assertEquals(2, result.axes.getValue("LX").affectedCaptureCount)
     }
 
+    @Test fun transientShiftIsValidEvidenceButNotCountedAsPersistentDrift() {
+        val result = StickSessionDriftRepeatabilityAnalyzer.analyze(listOf(
+            capture(1, SessionDriftStatus.POSSIBLE_TRANSIENT_SHIFT),
+            capture(2, SessionDriftStatus.NO_SESSION_SHIFT),
+            capture(3, SessionDriftStatus.NO_SESSION_SHIFT)
+        ))
+        assertEquals(3, result.axes.getValue("LX").validCaptureCount)
+        assertEquals(0, result.axes.getValue("LX").affectedCaptureCount)
+        assertEquals(SessionDriftRepeatabilityStatus.NO_REPEATED_SHIFT, result.axes.getValue("LX").status)
+    }
+
     @Test fun identifiesOneOffShiftAsIsolated() {
         val result = StickSessionDriftRepeatabilityAnalyzer.analyze(listOf(
             capture(1, SessionDriftStatus.POSSIBLE_SESSION_SHIFT),
