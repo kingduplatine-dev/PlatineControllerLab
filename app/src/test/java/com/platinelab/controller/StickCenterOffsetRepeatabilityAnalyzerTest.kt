@@ -19,20 +19,32 @@ class StickCenterOffsetRepeatabilityAnalyzerTest {
         )
 
     @Test fun requiresThreeValidIndependentCapturesPerAxis() {
+        val unstableLeftX = capture(3, 3.0).copy(advice = capture(3, 3.0).advice.copy(
+            leftX = AxisCalibrationEstimate(130.0, 2.5, 3.0, 110, 145),
+            status = StickAdviceStatus.MOVEMENT_DETECTED
+        ))
         val result = StickCenterOffsetRepeatabilityAnalyzer.analyze(
-            listOf(capture(1, 3.0), capture(2, 3.0), capture(3, 3.0, StickAdviceStatus.MOVEMENT_DETECTED))
+            listOf(capture(1, 3.0), capture(2, 3.0), unstableLeftX)
         )
         assertEquals(CenterOffsetRepeatabilityStatus.INSUFFICIENT_CAPTURES, result.axes.getValue("LX").status)
         assertEquals(2, result.axes.getValue("LX").validCaptureCount)
+        assertEquals(3, result.axes.getValue("LY").validCaptureCount)
+        assertEquals(CenterOffsetRepeatabilityStatus.NO_REPEATED_OFFSET, result.axes.getValue("LY").status)
     }
 
-    @Test fun lowConfidenceCapturesDoNotCountAsValidEvidence() {
-        val weak = capture(3, 3.0).copy(advice = capture(3, 3.0).advice.copy(confidence = 0.2))
+    @Test fun lowGlobalConfidenceDoesNotDiscardStableAxisEvidence() {
+        val noisyOtherAxis = capture(3, 3.0).copy(advice = capture(3, 3.0).advice.copy(
+            rightY = AxisCalibrationEstimate(127.5, 0.0, 3.0, 110, 145),
+            confidence = 0.2,
+            status = StickAdviceStatus.EXCESSIVE_NOISE
+        ))
         val result = StickCenterOffsetRepeatabilityAnalyzer.analyze(
-            listOf(capture(1, 3.0), capture(2, 3.0), weak)
+            listOf(capture(1, 3.0), capture(2, 3.0), noisyOtherAxis)
         )
-        assertEquals(2, result.axes.getValue("LX").validCaptureCount)
-        assertEquals(CenterOffsetRepeatabilityStatus.INSUFFICIENT_CAPTURES, result.axes.getValue("LX").status)
+        assertEquals(3, result.axes.getValue("LX").validCaptureCount)
+        assertEquals(CenterOffsetRepeatabilityStatus.REPEATED_OFFSET, result.axes.getValue("LX").status)
+        assertEquals(2, result.axes.getValue("RY").validCaptureCount)
+        assertEquals(CenterOffsetRepeatabilityStatus.INSUFFICIENT_CAPTURES, result.axes.getValue("RY").status)
     }
     @Test fun repeatedSameDirectionOffsetIsDetectedPerAxis() {
         val result = StickCenterOffsetRepeatabilityAnalyzer.analyze(
