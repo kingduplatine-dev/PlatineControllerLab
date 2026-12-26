@@ -83,6 +83,7 @@ class StickCalibrationOptimizationAdvisorTest {
         val transient = StickTransientDriftAdvice(
             sampleCount = 600,
             medianReportIntervalMs = 10.0,
+            invalidTimestampIntervalCount = 0,
             axes = mapOf(
                 "LX" to AxisTransientDrift(6, 1, 128.0, 0.0, 7.0, 1, TransientDriftStatus.POSSIBLE_TRANSIENT_OFFSET),
                 "LY" to AxisTransientDrift(6, 0, 128.0, 0.0, 0.0, 0, TransientDriftStatus.NO_TRANSIENT_OFFSET)
