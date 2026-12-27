@@ -122,6 +122,40 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(finding.evidence.contains("أقصى فرق مطلق=3.5"))
     }
 
+    @Test fun repeatedFindingHighlightsOnlyRepeatedAxesButRetainsOtherAffectedAxisEvidence() {
+        fun multiAxisCycle(lx: Double, ly: Double): StickReturnResult {
+            val axes = mapOf("LX" to lx, "LY" to ly, "RX" to 0.0, "RY" to 0.0)
+                .mapValues { (_, delta) ->
+                    StickReturnAxisResult(127.0, 127.0 + delta, delta)
+                }
+            val hasOffset = axes.values.any {
+                kotlin.math.abs(it.delta) >= StickReturnAnalyzer.RETURN_DELTA_THRESHOLD
+            }
+            return StickReturnResult(
+                if (hasOffset) StickReturnStatus.RETURN_OFFSET_DETECTED
+                else StickReturnStatus.CONSISTENT_RETURN,
+                90, 90, axes, "multi-axis"
+            )
+        }
+
+        val repeatability = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(
+                multiAxisCycle(3.0, 0.0),
+                multiAxisCycle(3.5, -3.0),
+                multiAxisCycle(0.0, 0.0)
+            )
+        )
+        val finding = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, returnRepeatability = repeatability
+        ).findings.single()
+
+        assertEquals("REPEATED_RETURN_OFFSET", finding.code)
+        assertEquals(listOf("LX"), finding.axes)
+        assertTrue(finding.evidence.contains("LX: موجب=2/3"))
+        assertTrue(finding.evidence.contains("LY: موجب=0/3"))
+        assertTrue(finding.evidence.contains("LY: موجب=0/3؛ سالب=1/3"))
+    }
+
     @Test fun oppositeDirectionOffsetsDoNotBecomeRepeatedSameDirectionFinding() {
         val repeatability = StickReturnRepeatabilityAnalyzer.analyze(listOf(returnCycle(3.0), returnCycle(-3.0), returnCycle(0.0)))
         val advice = StickCalibrationOptimizationAdvisor.analyze(null, null, null, returnRepeatability = repeatability)
