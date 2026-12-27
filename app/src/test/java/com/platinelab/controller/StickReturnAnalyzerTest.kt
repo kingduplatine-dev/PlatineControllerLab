@@ -220,4 +220,34 @@ class StickReturnAnalyzerTest {
             }
         }
     }
+
+    @Test fun rejectsReturnOffsetWhenReturnWindowIsUnstableEvenIfMedianIsShifted() {
+        val unstableReturn = List(120) { index ->
+            val lx = when {
+                index < 60 -> 132
+                index % 2 == 0 -> 120
+                else -> 144
+            }
+            DualSenseStickSample(lx, 128, 128, 128)
+        }
+
+        val result = StickReturnAnalyzer.analyze(samples(), unstableReturn)
+
+        assertEquals(StickReturnStatus.UNSTABLE_RETURN, result.status)
+        assertEquals(4.0, result.axes.getValue("LX").delta, 0.001)
+        assertTrue(result.explanation.contains("تذبذبت"))
+    }
+
+    @Test fun rejectsBaselineInstabilityBeforeConsideringReturnOffset() {
+        val unstableBaseline = List(120) { index ->
+            val lx = if (index % 2 == 0) 120 else 136
+            DualSenseStickSample(lx, 128, 128, 128)
+        }
+        val shiftedReturn = samples(lx = 140)
+
+        val result = StickReturnAnalyzer.analyze(unstableBaseline, shiftedReturn)
+
+        assertEquals(StickReturnStatus.UNSTABLE_BASELINE, result.status)
+        assertTrue(result.explanation.contains("قبل الحركة"))
+    }
 }
