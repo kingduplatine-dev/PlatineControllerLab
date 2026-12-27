@@ -129,6 +129,22 @@ class StickCalibrationComparisonAnalyzerTest {
         assertEquals(listOf("LX", "RX"), result.excludedAxes)
     }
 
+    @Test fun excludesAxesWithImpossibleRawValuesOrContradictoryOffsets() {
+        val valid = StickCalibrationAdvisor.analyze(
+            List(120) { DualSenseStickSample(128, 127, 128, 127) }
+        )!!
+        val invalid = valid.copy(
+            leftX = valid.leftX.copy(median = 260.0, min = 260, max = 260, offsetFromNominal = 132.5),
+            rightX = valid.rightX.copy(offsetFromNominal = 2.0)
+        )
+
+        val result = StickCalibrationComparisonAnalyzer.analyze(invalid, valid)
+
+        assertEquals(CalibrationComparisonStatus.UNCHANGED, result.status)
+        assertEquals(setOf("LY", "RY"), result.axes.keys)
+        assertEquals(listOf("LX", "RX"), result.excludedAxes)
+    }
+
     @Test fun recognizesEquivalentCapturesAsUnchanged() {
         val result = StickCalibrationComparisonAnalyzer.analyze(capture(130), capture(130))
         assertEquals(CalibrationComparisonStatus.UNCHANGED, result.status)
