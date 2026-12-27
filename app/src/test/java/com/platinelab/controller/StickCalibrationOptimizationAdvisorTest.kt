@@ -71,6 +71,26 @@ class StickCalibrationOptimizationAdvisorTest {
         )
     }
 
+    @Test fun impossibleRawCenterAndInconsistentOffsetAreNotTrusted() {
+        val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
+        val outsideRawRange = AxisCalibrationEstimate(260.0, 132.5, 0.0, 260, 260)
+        val inconsistentOffset = AxisCalibrationEstimate(134.0, 2.0, 0.0, 134, 134)
+        val center = StickCalibrationAdvice(
+            StickAdviceStatus.POSSIBLE_CENTER_OFFSET, 120,
+            outsideRawRange, inconsistentOffset, centered, centered, 1.0, "contradictory data"
+        )
+
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, center = center
+        ).findings
+
+        assertTrue(findings.none { it.code == "CENTER_OFFSET" })
+        assertEquals(
+            listOf("LX", "LY"),
+            findings.single { it.code == "CENTER_CAPTURE_NOT_TRUSTWORTHY" }.axes
+        )
+    }
+
     @Test fun unstableAxesAreNotIncludedInCenterOffsetEvidence() {
         val movingOffset = AxisCalibrationEstimate(140.0, 12.5, 0.0, 100, 180)
         val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
