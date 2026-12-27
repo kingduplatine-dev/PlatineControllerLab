@@ -467,7 +467,7 @@ class MainActivity : Activity() {
                       }
                       if (data.optimizationAdvice) {
                         const advice = data.optimizationAdvice;
-                        const findings = Array.isArray(advice.findings) ? advice.findings : [];
+                        const findings = Array.isArray(advice.findings) ? advice.findings.filter(finding => finding && typeof finding === 'object' && !Array.isArray(finding)) : [];
                         result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + findings.length + ' ملاحظات';
                         if (findings.length) {
                           const statusLabels = {
@@ -526,7 +526,6 @@ class MainActivity : Activity() {
                           };
                           const priorityLabels = { ACTION: 'يتطلب فحصًا', REVIEW: 'يحتاج مراجعة', INFO: 'معلومة' };
                           for (const finding of findings) {
-                            if (!finding || typeof finding !== 'object') continue;
                             const axes = Array.isArray(finding.axes) ? finding.axes : [];
                             const priority = finding.priority || 'INFO';
                             const code = finding.code || 'UNKNOWN_FINDING';
