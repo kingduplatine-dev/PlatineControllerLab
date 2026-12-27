@@ -251,4 +251,24 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(findings.any { it.code == "REPEATED_TRANSIENT_CENTER_OFFSET" && it.axes == listOf("LX") })
         assertTrue(findings.any { it.code == "ISOLATED_TRANSIENT_CENTER_OFFSET" && it.axes == listOf("LY") })
     }
+
+    @Test fun sessionRepeatabilityReportsRepeatedIsolatedAndInconsistentAxesTogether() {
+        val repeatability = StickSessionDriftRepeatabilityAdvice(
+            captureCount = 3,
+            axes = mapOf(
+                "LX" to AxisSessionDriftRepeatability(3, 3, 2, SessionDriftRepeatabilityStatus.REPEATED_SHIFT),
+                "LY" to AxisSessionDriftRepeatability(3, 3, 1, SessionDriftRepeatabilityStatus.ISOLATED_SHIFT),
+                "RX" to AxisSessionDriftRepeatability(3, 3, 2, SessionDriftRepeatabilityStatus.DIRECTION_INCONSISTENT)
+            ),
+            explanation = "mixed per-axis session evidence"
+        )
+
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, sessionDriftRepeatability = repeatability
+        ).findings
+
+        assertTrue(findings.any { it.code == "REPEATED_SESSION_CENTER_SHIFT" && it.axes == listOf("LX") })
+        assertTrue(findings.any { it.code == "ISOLATED_SESSION_CENTER_SHIFT" && it.axes == listOf("LY") })
+        assertTrue(findings.any { it.code == "DIRECTION_INCONSISTENT_SESSION_CENTER_SHIFT" && it.axes == listOf("RX") })
+    }
 }
