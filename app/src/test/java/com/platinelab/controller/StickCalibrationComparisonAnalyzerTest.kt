@@ -113,6 +113,22 @@ class StickCalibrationComparisonAnalyzerTest {
         assertEquals(4, result.excludedAxes.size)
     }
 
+    @Test fun excludesNonFiniteAxisEstimatesWithoutDiscardingOtherAxes() {
+        val valid = StickCalibrationAdvisor.analyze(
+            List(120) { DualSenseStickSample(128, 127, 128, 127) }
+        )!!
+        val invalid = valid.copy(
+            leftX = valid.leftX.copy(median = Double.NaN),
+            rightX = valid.rightX.copy(offsetFromNominal = Double.POSITIVE_INFINITY)
+        )
+
+        val result = StickCalibrationComparisonAnalyzer.analyze(invalid, valid)
+
+        assertEquals(CalibrationComparisonStatus.UNCHANGED, result.status)
+        assertEquals(setOf("LY", "RY"), result.axes.keys)
+        assertEquals(listOf("LX", "RX"), result.excludedAxes)
+    }
+
     @Test fun recognizesEquivalentCapturesAsUnchanged() {
         val result = StickCalibrationComparisonAnalyzer.analyze(capture(130), capture(130))
         assertEquals(CalibrationComparisonStatus.UNCHANGED, result.status)
