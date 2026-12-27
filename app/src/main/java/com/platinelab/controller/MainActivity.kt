@@ -509,6 +509,7 @@ class MainActivity : Activity() {
                             POSSIBLE_TRANSIENT_CENTER_OFFSET: 'احتمال انحراف مؤقت للمركز',
                             REPEATED_TRANSIENT_CENTER_OFFSET: 'انحراف مؤقت متكرر',
                             ISOLATED_TRANSIENT_CENTER_OFFSET: 'انحراف مؤقت معزول',
+                            POSSIBLE_TRANSIENT_SESSION_SHIFT: 'تغير مؤقت محتمل للمركز أثناء الجلسة',
                             POSSIBLE_SESSION_CENTER_SHIFT: 'تغير محتمل للمركز أثناء الجلسة',
                             REPEATED_SESSION_CENTER_SHIFT: 'تغير متكرر للمركز عبر الجلسات',
                             DIRECTION_INCONSISTENT_SESSION_CENTER_SHIFT: 'تغير المركز باتجاهات متعاكسة',
