@@ -233,4 +233,22 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(finding.recommendation.contains("لا يثبت وحده تلف المستشعر"))
         assertTrue(advice.readOnly)
     }
+
+    @Test fun transientRepeatabilityReportsRepeatedAndIsolatedAxesTogether() {
+        val repeatability = StickTransientDriftRepeatabilityAdvice(
+            captureCount = 3,
+            axes = mapOf(
+                "LX" to AxisTransientDriftRepeatability(3, 3, 2, TransientDriftRepeatabilityStatus.REPEATED_OFFSET),
+                "LY" to AxisTransientDriftRepeatability(3, 3, 1, TransientDriftRepeatabilityStatus.ISOLATED_OFFSET)
+            ),
+            explanation = "mixed per-axis evidence"
+        )
+
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, transientDriftRepeatability = repeatability
+        ).findings
+
+        assertTrue(findings.any { it.code == "REPEATED_TRANSIENT_CENTER_OFFSET" && it.axes == listOf("LX") })
+        assertTrue(findings.any { it.code == "ISOLATED_TRANSIENT_CENTER_OFFSET" && it.axes == listOf("LY") })
+    }
 }
