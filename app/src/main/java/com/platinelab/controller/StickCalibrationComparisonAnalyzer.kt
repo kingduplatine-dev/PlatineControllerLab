@@ -154,10 +154,14 @@ object StickCalibrationComparisonAnalyzer {
 
     private fun isAxisComparable(axis: AxisCalibrationEstimate): Boolean =
         axis.median.isFinite() &&
+            axis.median in axis.min.toDouble()..axis.max.toDouble() &&
+            axis.min in 0..255 && axis.max in 0..255 &&
             axis.offsetFromNominal.isFinite() &&
+            kotlin.math.abs(axis.offsetFromNominal - (axis.median - StickCalibrationAdvice.NOMINAL_CENTER)) <= 0.001 &&
             axis.medianAbsoluteDeviation.isFinite() &&
             axis.medianAbsoluteDeviation >= 0.0 &&
             axis.range >= 0 &&
             axis.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
+            axis.medianAbsoluteDeviation <= axis.range.toDouble() &&
             axis.medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
 }
