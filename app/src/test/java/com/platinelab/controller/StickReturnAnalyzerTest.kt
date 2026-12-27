@@ -180,4 +180,17 @@ class StickReturnAnalyzerTest {
         val result = StickReturnAnalyzer.analyze(samples(), returned)
         assertEquals(StickReturnStatus.UNSTABLE_RETURN, result.status)
     }
+
+    @Test fun comparesReturnAgainstCapturedBaselineNotNominalCenter() {
+        val shiftedBaseline = samples(lx = 140, ly = 116)
+        val sameShiftAfterRelease = samples(lx = 140, ly = 116)
+
+        val result = StickReturnAnalyzer.analyze(shiftedBaseline, sameShiftAfterRelease)
+
+        assertEquals(StickReturnStatus.CONSISTENT_RETURN, result.status)
+        assertEquals(0.0, result.axes.getValue("LX").delta, 0.001)
+        assertEquals(0.0, result.axes.getValue("LY").delta, 0.001)
+        assertEquals(128.0, result.axes.getValue("RX").baselineMedian, 0.001)
+        assertEquals(128.0, result.axes.getValue("RY").returnMedian, 0.001)
+    }
 }
