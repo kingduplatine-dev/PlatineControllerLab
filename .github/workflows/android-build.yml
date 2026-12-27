@@ -43,7 +43,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Run native HID descriptor parser unit tests
+      - name: Run Android unit tests (HID and calibration analyzers)
         run: gradle --no-daemon :app:testDebugUnitTest
 
       - name: Build debug APK
