@@ -60,6 +60,36 @@ class StickReturnRepeatabilityAnalyzerTest {
         assertEquals(1, result.axes.getValue("LX").negativeOffsetCycles)
     }
 
+    @Test fun offsetsOnDifferentAxesDoNotCountAsRepeatedSameAxisBias() {
+        fun multiAxisCycle(offsets: Map<String, Double>): StickReturnResult {
+            val axes = listOf("LX", "LY", "RX", "RY").associateWith { axis ->
+                val delta = offsets[axis] ?: 0.0
+                StickReturnAxisResult(128.0, 128.0 + delta, delta)
+            }
+            val hasOffset = axes.values.any {
+                kotlin.math.abs(it.delta) >= StickReturnAnalyzer.RETURN_DELTA_THRESHOLD
+            }
+            return StickReturnResult(
+                if (hasOffset) StickReturnStatus.RETURN_OFFSET_DETECTED
+                else StickReturnStatus.CONSISTENT_RETURN,
+                600, 600, axes, "test"
+            )
+        }
+
+        val result = StickReturnRepeatabilityAnalyzer.analyze(
+            listOf(
+                multiAxisCycle(mapOf("LX" to 4.0)),
+                multiAxisCycle(mapOf("LY" to 4.0)),
+                multiAxisCycle(emptyMap())
+            )
+        )
+
+        assertEquals(StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET, result.status)
+        assertEquals(1, result.axes.getValue("LX").positiveOffsetCycles)
+        assertEquals(1, result.axes.getValue("LY").positiveOffsetCycles)
+        assertEquals(2, result.offsetCycles)
+    }
+
     @Test fun sameDirectionOffsetsAreClassifiedAsRepeatedBias() {
         val result = StickReturnRepeatabilityAnalyzer.analyze(
             listOf(cycle(4.0), cycle(4.0), cycle(0.0))
