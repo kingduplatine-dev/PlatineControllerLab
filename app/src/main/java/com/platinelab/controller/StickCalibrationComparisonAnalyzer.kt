@@ -153,6 +153,11 @@ object StickCalibrationComparisonAnalyzer {
     }
 
     private fun isAxisComparable(axis: AxisCalibrationEstimate): Boolean =
-        axis.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
+        axis.median.isFinite() &&
+            axis.offsetFromNominal.isFinite() &&
+            axis.medianAbsoluteDeviation.isFinite() &&
+            axis.medianAbsoluteDeviation >= 0.0 &&
+            axis.range >= 0 &&
+            axis.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
             axis.medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
 }
