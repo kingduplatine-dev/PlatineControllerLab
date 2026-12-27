@@ -105,6 +105,31 @@ class StickReturnAnalyzerTest {
         )
     }
 
+    @Test fun rejectsOutOfRangeValuesOnEveryAxisInBothPhases() {
+        val invalidSamples = listOf(
+            DualSenseStickSample(256, 128, 128, 128),
+            DualSenseStickSample(128, -1, 128, 128),
+            DualSenseStickSample(128, 128, 256, 128),
+            DualSenseStickSample(128, 128, 128, -1)
+        )
+
+        invalidSamples.forEach { invalid ->
+            val invalidBaseline = samples().toMutableList().also { it[0] = invalid }
+            val baselineResult = StickReturnAnalyzer.analyze(invalidBaseline, samples())
+            assertEquals(StickReturnStatus.INSUFFICIENT_DATA, baselineResult.status)
+            assertTrue(baselineResult.axes.isEmpty())
+            assertEquals(120, baselineResult.sampleCountBaseline)
+            assertEquals(120, baselineResult.sampleCountReturn)
+
+            val invalidReturn = samples().toMutableList().also { it[0] = invalid }
+            val returnResult = StickReturnAnalyzer.analyze(samples(), invalidReturn)
+            assertEquals(StickReturnStatus.INSUFFICIENT_DATA, returnResult.status)
+            assertTrue(returnResult.axes.isEmpty())
+            assertEquals(120, returnResult.sampleCountBaseline)
+            assertEquals(120, returnResult.sampleCountReturn)
+        }
+    }
+
     @Test fun rejectsSamplesOutsideRawByteRange() {
         val invalidBaseline = samples().toMutableList().also {
             it[0] = DualSenseStickSample(256, 128, 128, 128)
