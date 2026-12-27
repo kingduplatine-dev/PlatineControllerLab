@@ -160,7 +160,8 @@ object StickCalibrationOptimizationAdvisor {
                     }.joinToString(" | "),
                     "تكرر الانحراف المتقطع على المحور نفسه عبر اختبارات مستقلة. أعد اختبار المركز الثابت والرجوع، وافحص ثبات اليد ميكانيكيًا قبل أي تعديل. هذا لا يثبت وحده تلف المستشعر."
                 )
-            } else if (isolated.isNotEmpty()) {
+            }
+            if (isolated.isNotEmpty()) {
                 findings += StickOptimizationFinding(
                     "ISOLATED_TRANSIENT_CENTER_OFFSET", StickOptimizationPriority.INFO,
                     isolated.keys.sorted(),
@@ -215,7 +216,8 @@ object StickCalibrationOptimizationAdvisor {
                     }.joinToString(" | "),
                     "تكرر تغير المركز على المحور نفسه عبر جلسات مستقلة محفوظة لهذه اليد. أعد اختبار الثبات بعد راحة قصيرة وافحص ظروف الاستخدام؛ لا تنفذ معايرة تلقائية، فهذا لا يثبت وحده تلف المستشعر."
                 )
-            } else if (inconsistent.isNotEmpty()) {
+            }
+            if (inconsistent.isNotEmpty()) {
                 findings += StickOptimizationFinding(
                     "DIRECTION_INCONSISTENT_SESSION_CENTER_SHIFT", StickOptimizationPriority.REVIEW,
                     inconsistent.keys.sorted(),
@@ -224,7 +226,8 @@ object StickCalibrationOptimizationAdvisor {
                     }.joinToString(" | "),
                     "نتائج هذا المحور غير متسقة الاتجاه؛ لا تصنفها كانجراف متكرر. أعد الاختبارات بظروف ومدة راحة متشابهة قبل أي استنتاج."
                 )
-            } else if (isolated.isNotEmpty()) {
+            }
+            if (isolated.isNotEmpty()) {
                 findings += StickOptimizationFinding(
                     "ISOLATED_SESSION_CENTER_SHIFT", StickOptimizationPriority.INFO,
                     isolated.keys.sorted(),
