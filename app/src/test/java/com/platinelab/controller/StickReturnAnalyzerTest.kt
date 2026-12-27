@@ -43,21 +43,14 @@ class StickReturnAnalyzerTest {
 
     @Test fun detectsReturnOffsetIndependentlyOnEveryAxis() {
         val axisCases = listOf(
-            Triple("LX", 132, 128),
-            Triple("LY", 128, 132),
-            Triple("RX", 132, 128),
-            Triple("RY", 128, 132)
+            "LX" to DualSenseStickSample(132, 128, 128, 128),
+            "LY" to DualSenseStickSample(128, 132, 128, 128),
+            "RX" to DualSenseStickSample(128, 128, 132, 128),
+            "RY" to DualSenseStickSample(128, 128, 128, 132)
         )
 
-        axisCases.forEach { (axis, lx, ly) ->
-            val returned = List(120) {
-                DualSenseStickSample(
-                    leftX = lx,
-                    leftY = ly,
-                    rightX = if (axis == "RX") 132 else 128,
-                    rightY = if (axis == "RY") 132 else 128
-                )
-            }
+        axisCases.forEach { (axis, returnedSample) ->
+            val returned = List(120) { returnedSample }
             val result = StickReturnAnalyzer.analyze(samples(), returned)
 
             assertEquals(StickReturnStatus.RETURN_OFFSET_DETECTED, result.status)
