@@ -26,6 +26,28 @@ class StickReturnAnalyzerTest {
         assertTrue(result.explanation.contains("اختلف"))
     }
 
+    @Test fun offsetExactlyAtThresholdIsDetectedForEachAxis() {
+        val baseline = samples()
+        val returned = List(120) { index ->
+            val halfStep = if (index < 60) 130 else 131
+            DualSenseStickSample(halfStep, 128, 128, 128)
+        }
+        val result = StickReturnAnalyzer.analyze(baseline, returned)
+
+        assertEquals(StickReturnStatus.RETURN_OFFSET_DETECTED, result.status)
+        assertEquals(2.5, result.axes.getValue("LX").delta, 0.001)
+        assertEquals(0.0, result.axes.getValue("LY").delta, 0.001)
+        assertEquals(0.0, result.axes.getValue("RX").delta, 0.001)
+        assertEquals(0.0, result.axes.getValue("RY").delta, 0.001)
+    }
+
+    @Test fun offsetBelowThresholdRemainsConsistent() {
+        val result = StickReturnAnalyzer.analyze(samples(), samples(lx = 130))
+
+        assertEquals(StickReturnStatus.CONSISTENT_RETURN, result.status)
+        assertEquals(2.0, result.axes.getValue("LX").delta, 0.001)
+    }
+
     @Test fun rejectsUnstableBaseline() {
         val baseline = samples().toMutableList()
         baseline[0] = DualSenseStickSample(100, 128, 128, 128)
