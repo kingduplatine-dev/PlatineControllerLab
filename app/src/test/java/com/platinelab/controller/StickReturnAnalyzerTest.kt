@@ -48,6 +48,63 @@ class StickReturnAnalyzerTest {
         assertEquals(2.0, result.axes.getValue("LX").delta, 0.001)
     }
 
+
+    @Test fun acceptsRangeExactlyAtStabilityLimitInBothPhases() {
+        val baseline = List(120) { index ->
+            val value = when (index) { 0 -> 124; 1 -> 132; else -> 128 }
+            DualSenseStickSample(value, 128, 128, 128)
+        }
+        val returned = List(120) { index ->
+            val value = when (index) { 0 -> 124; 1 -> 132; else -> 128 }
+            DualSenseStickSample(value, 128, 128, 128)
+        }
+
+        val result = StickReturnAnalyzer.analyze(baseline, returned)
+
+        assertEquals(StickReturnStatus.CONSISTENT_RETURN, result.status)
+    }
+
+    @Test fun rejectsRangeAboveStabilityLimitInEitherPhase() {
+        val unstable = List(120) { index ->
+            val value = when (index) { 0 -> 123; 1 -> 132; else -> 128 }
+            DualSenseStickSample(value, 128, 128, 128)
+        }
+
+        assertEquals(
+            StickReturnStatus.UNSTABLE_BASELINE,
+            StickReturnAnalyzer.analyze(unstable, samples()).status
+        )
+        assertEquals(
+            StickReturnStatus.UNSTABLE_RETURN,
+            StickReturnAnalyzer.analyze(samples(), unstable).status
+        )
+    }
+
+    @Test fun acceptsMadExactlyAtStabilityLimitInBothPhases() {
+        val stableBoundary = List(120) { index ->
+            DualSenseStickSample(if (index < 60) 126 else 130, 128, 128, 128)
+        }
+
+        val result = StickReturnAnalyzer.analyze(stableBoundary, stableBoundary)
+
+        assertEquals(StickReturnStatus.CONSISTENT_RETURN, result.status)
+    }
+
+    @Test fun rejectsMadAboveStabilityLimitInEitherPhase() {
+        val unstable = List(120) { index ->
+            DualSenseStickSample(if (index < 60) 126 else 131, 128, 128, 128)
+        }
+
+        assertEquals(
+            StickReturnStatus.UNSTABLE_BASELINE,
+            StickReturnAnalyzer.analyze(unstable, samples()).status
+        )
+        assertEquals(
+            StickReturnStatus.UNSTABLE_RETURN,
+            StickReturnAnalyzer.analyze(samples(), unstable).status
+        )
+    }
+
     @Test fun rejectsUnstableBaseline() {
         val baseline = samples().toMutableList()
         baseline[0] = DualSenseStickSample(100, 128, 128, 128)
