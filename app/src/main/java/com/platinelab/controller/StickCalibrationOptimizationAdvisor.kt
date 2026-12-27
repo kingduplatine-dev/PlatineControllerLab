@@ -100,20 +100,33 @@ object StickCalibrationOptimizationAdvisor {
         }
         if (returnRepeatability != null) when (returnRepeatability.status) {
             StickReturnRepeatabilityStatus.REPEATED_OFFSET -> {
-                val axes = returnRepeatability.axes.filterValues {
+                val affectedAxes = returnRepeatability.axes.filterValues {
+                    it.offsetCycles > 0
+                }
+                val repeatedAxes = affectedAxes.filterValues {
                     maxOf(it.positiveOffsetCycles, it.negativeOffsetCycles) >= 2
-                }.keys.sorted()
+                }
+                val axes = repeatedAxes.keys.sorted()
+                val axisEvidence = affectedAxes.toSortedMap().map { (axis, value) ->
+                    "$axis: موجب=${value.positiveOffsetCycles}/${returnRepeatability.validCycles}؛ سالب=${value.negativeOffsetCycles}/${returnRepeatability.validCycles}؛ إجمالي الدورات المتأثرة=${value.offsetCycles}؛ متوسط الفرق=${value.meanDelta}؛ أقصى فرق مطلق=${value.maxAbsoluteDelta}"
+                }.joinToString(" | ")
                 findings += StickOptimizationFinding(
                     "REPEATED_RETURN_OFFSET", StickOptimizationPriority.ACTION, axes,
-                    "دورات صالحة=${returnRepeatability.validCycles}/${returnRepeatability.totalCycles}؛ دورات ظهر فيها انحراف=${returnRepeatability.offsetCycles}؛ المحاور=${axes.joinToString()}",
-                    "أعد اختبار الرجوع للمحاور المحددة؛ إذا استمر الانحراف في دورات مستقلة، افحص الآلية الميكانيكية قبل أي تعديل."
+                    "دورات صالحة=${returnRepeatability.validCycles}/${returnRepeatability.totalCycles}؛ دورات ظهر فيها انحراف=${returnRepeatability.offsetCycles}؛ تفاصيل المحاور: $axisEvidence",
+                    "أعد اختبار الرجوع للمحاور المحددة؛ راجع اتجاه الانحراف وعدد مرات تكراره لكل محور. إذا استمر في دورات مستقلة، افحص الآلية الميكانيكية قبل أي تعديل."
                 )
             }
-            StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET -> findings += StickOptimizationFinding(
-                "INTERMITTENT_RETURN_OFFSET", StickOptimizationPriority.REVIEW, emptyList(),
-                "دورات صالحة=${returnRepeatability.validCycles}/${returnRepeatability.totalCycles}؛ ${returnRepeatability.explanation}",
-                "نفّذ دورات رجوع إضافية متطابقة لتحديد ما إذا كان الانحراف يتكرر."
-            )
+            StickReturnRepeatabilityStatus.INTERMITTENT_OFFSET -> {
+                val affectedAxes = returnRepeatability.axes.filterValues { it.offsetCycles > 0 }
+                val axisEvidence = affectedAxes.toSortedMap().map { (axis, value) ->
+                    "$axis: موجب=${value.positiveOffsetCycles}/${returnRepeatability.validCycles}؛ سالب=${value.negativeOffsetCycles}/${returnRepeatability.validCycles}؛ إجمالي الدورات المتأثرة=${value.offsetCycles}؛ متوسط الفرق=${value.meanDelta}؛ أقصى فرق مطلق=${value.maxAbsoluteDelta}"
+                }.joinToString(" | ")
+                findings += StickOptimizationFinding(
+                    "INTERMITTENT_RETURN_OFFSET", StickOptimizationPriority.REVIEW, affectedAxes.keys.sorted(),
+                    "دورات صالحة=${returnRepeatability.validCycles}/${returnRepeatability.totalCycles}؛ ${returnRepeatability.explanation} تفاصيل المحاور: $axisEvidence",
+                    "نفّذ دورات رجوع إضافية متطابقة، وراقب المحور واتجاه الفرق في كل دورة لتحديد ما إذا كان الانحراف يتكرر."
+                )
+            }
             else -> Unit
         }
         if (transientDrift != null) {
