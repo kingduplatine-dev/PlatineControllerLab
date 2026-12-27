@@ -467,8 +467,9 @@ class MainActivity : Activity() {
                       }
                       if (data.optimizationAdvice) {
                         const advice = data.optimizationAdvice;
-                        result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + advice.findingCount + ' ملاحظات';
-                        if (advice.findings && advice.findings.length) {
+                        const findings = Array.isArray(advice.findings) ? advice.findings : [];
+                        result.textContent += '\\n\\nمستشار التحسين الذكي (قراءة فقط): ' + findings.length + ' ملاحظات';
+                        if (findings.length) {
                           const statusLabels = {
                             INSUFFICIENT_DATA: 'بيانات غير كافية',
                             MOVEMENT_DETECTED: 'تم رصد حركة أثناء اختبار الثبات',
@@ -524,12 +525,16 @@ class MainActivity : Activity() {
                             MOTION_TRANSITION_OUTLIERS: 'قفزات في انتقالات الحركة'
                           };
                           const priorityLabels = { ACTION: 'يتطلب فحصًا', REVIEW: 'يحتاج مراجعة', INFO: 'معلومة' };
-                          for (const finding of advice.findings) {
-                            result.textContent += '\\n[' + (priorityLabels[finding.priority] || finding.priority) + '] ' +
-                              (findingLabels[finding.code] || finding.code) +
-                              (finding.axes.length ? ' — المحاور: ' + finding.axes.join(', ') : '') +
-                              '\\nالدليل: ' + finding.evidence +
-                              '\\nالخطوة المقترحة: ' + finding.recommendation;
+                          for (const finding of findings) {
+                            if (!finding || typeof finding !== 'object') continue;
+                            const axes = Array.isArray(finding.axes) ? finding.axes : [];
+                            const priority = finding.priority || 'INFO';
+                            const code = finding.code || 'UNKNOWN_FINDING';
+                            result.textContent += '\\n[' + (priorityLabels[priority] || priority) + '] ' +
+                              (findingLabels[code] || code) +
+                              (axes.length ? ' — المحاور: ' + axes.join(', ') : '') +
+                              '\\nالدليل: ' + (finding.evidence || 'لم يرفق دليل تفصيلي.') +
+                              '\\nالخطوة المقترحة: ' + (finding.recommendation || 'أعد الاختبار للحصول على توصية موثوقة.');
                           }
                         } else {
                           result.textContent += '\\nلم تظهر مشكلة مدعومة بالأدلة في هذا الاختبار.';
