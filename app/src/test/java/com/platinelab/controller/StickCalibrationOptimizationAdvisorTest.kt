@@ -271,4 +271,34 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(findings.any { it.code == "ISOLATED_SESSION_CENTER_SHIFT" && it.axes == listOf("LY") })
         assertTrue(findings.any { it.code == "DIRECTION_INCONSISTENT_SESSION_CENTER_SHIFT" && it.axes == listOf("RX") })
     }
+
+    @Test fun centerRepeatabilityReportsRepeatedIsolatedAndOppositeDirectionAxesTogether() {
+        val repeatability = StickCenterOffsetRepeatabilityAdvice(
+            captureCount = 3,
+            axes = mapOf(
+                "LX" to AxisCenterOffsetRepeatability(3, 3, 2, 2, 0, CenterOffsetRepeatabilityStatus.REPEATED_OFFSET),
+                "LY" to AxisCenterOffsetRepeatability(3, 3, 1, 1, 0, CenterOffsetRepeatabilityStatus.ISOLATED_OFFSET),
+                "RX" to AxisCenterOffsetRepeatability(3, 3, 2, 1, 1, CenterOffsetRepeatabilityStatus.DIRECTION_INCONSISTENT),
+                "RY" to AxisCenterOffsetRepeatability(3, 3, 0, 0, 0, CenterOffsetRepeatabilityStatus.NO_REPEATED_OFFSET)
+            ),
+            explanation = "mixed independent center evidence"
+        )
+
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, centerRepeatability = repeatability
+        ).findings
+
+        assertEquals(3, findings.size)
+        assertTrue(findings.any {
+            it.code == "REPEATED_STATIONARY_CENTER_OFFSET" && it.axes == listOf("LX")
+        })
+        assertTrue(findings.any {
+            it.code == "ISOLATED_STATIONARY_CENTER_OFFSET" && it.axes == listOf("LY")
+        })
+        assertTrue(findings.any {
+            it.code == "DIRECTION_INCONSISTENT_STATIONARY_CENTER_OFFSET" && it.axes == listOf("RX")
+        })
+        assertTrue(findings.none { "RY" in it.axes })
+        assertTrue(findings.all { it.priority == StickOptimizationPriority.REVIEW || it.priority == StickOptimizationPriority.INFO })
+    }
 }
