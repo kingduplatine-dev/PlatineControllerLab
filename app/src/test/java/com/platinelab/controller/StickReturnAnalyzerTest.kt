@@ -105,6 +105,23 @@ class StickReturnAnalyzerTest {
         )
     }
 
+    @Test fun rejectsSamplesOutsideRawByteRange() {
+        val invalidBaseline = samples().toMutableList().also {
+            it[0] = DualSenseStickSample(256, 128, 128, 128)
+        }
+        val invalidReturn = samples().toMutableList().also {
+            it[0] = DualSenseStickSample(128, -1, 128, 128)
+        }
+
+        assertEquals(
+            StickReturnStatus.INSUFFICIENT_DATA,
+            StickReturnAnalyzer.analyze(invalidBaseline, samples()).status
+        )
+        val returnedResult = StickReturnAnalyzer.analyze(samples(), invalidReturn)
+        assertEquals(StickReturnStatus.INSUFFICIENT_DATA, returnedResult.status)
+        assertTrue(returnedResult.explanation.contains("0–255"))
+    }
+
     @Test fun rejectsUnstableBaseline() {
         val baseline = samples().toMutableList()
         baseline[0] = DualSenseStickSample(100, 128, 128, 128)
