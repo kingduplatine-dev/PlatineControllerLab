@@ -117,12 +117,19 @@ class StickCalibrationOptimizationAdvisorTest {
         assertEquals("REPEATED_RETURN_OFFSET", finding.code)
         assertEquals(listOf("LX"), finding.axes)
         assertEquals(StickOptimizationPriority.ACTION, finding.priority)
+        assertTrue(finding.evidence.contains("LX: موجب=2/3"))
+        assertTrue(finding.evidence.contains("سالب=0/3"))
+        assertTrue(finding.evidence.contains("أقصى فرق مطلق=3.5"))
     }
 
     @Test fun oppositeDirectionOffsetsDoNotBecomeRepeatedSameDirectionFinding() {
         val repeatability = StickReturnRepeatabilityAnalyzer.analyze(listOf(returnCycle(3.0), returnCycle(-3.0), returnCycle(0.0)))
         val advice = StickCalibrationOptimizationAdvisor.analyze(null, null, null, returnRepeatability = repeatability)
-        assertEquals("INTERMITTENT_RETURN_OFFSET", advice.findings.single().code)
+        val finding = advice.findings.single()
+        assertEquals("INTERMITTENT_RETURN_OFFSET", finding.code)
+        assertEquals(listOf("LX"), finding.axes)
+        assertTrue(finding.evidence.contains("موجب=1/3"))
+        assertTrue(finding.evidence.contains("سالب=1/3"))
     }
 
     @Test fun beforeAfterProfileDeltasAreReportedIndependentlyWithoutACompositeVerdict() {
