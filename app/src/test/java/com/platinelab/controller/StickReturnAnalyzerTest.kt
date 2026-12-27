@@ -41,6 +41,33 @@ class StickReturnAnalyzerTest {
         assertEquals(0.0, result.axes.getValue("RY").delta, 0.001)
     }
 
+    @Test fun detectsReturnOffsetIndependentlyOnEveryAxis() {
+        val axisCases = listOf(
+            Triple("LX", 132, 128),
+            Triple("LY", 128, 132),
+            Triple("RX", 132, 128),
+            Triple("RY", 128, 132)
+        )
+
+        axisCases.forEach { (axis, lx, ly) ->
+            val returned = List(120) {
+                DualSenseStickSample(
+                    leftX = lx,
+                    leftY = ly,
+                    rightX = if (axis == "RX") 132 else 128,
+                    rightY = if (axis == "RY") 132 else 128
+                )
+            }
+            val result = StickReturnAnalyzer.analyze(samples(), returned)
+
+            assertEquals(StickReturnStatus.RETURN_OFFSET_DETECTED, result.status)
+            assertTrue(result.axes.getValue(axis).delta >= StickReturnAnalyzer.RETURN_DELTA_THRESHOLD)
+            result.axes.filterKeys { it != axis }.values.forEach { other ->
+                assertEquals(0.0, other.delta, 0.001)
+            }
+        }
+    }
+
     @Test fun offsetBelowThresholdRemainsConsistent() {
         val result = StickReturnAnalyzer.analyze(samples(), samples(lx = 130))
 
