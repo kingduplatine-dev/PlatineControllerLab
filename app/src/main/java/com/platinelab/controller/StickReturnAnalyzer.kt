@@ -36,6 +36,15 @@ object StickReturnAnalyzer {
             return result(StickReturnStatus.INSUFFICIENT_DATA, baseline, afterRelease,
                 "يلزم جمع 30 عينة على الأقل قبل الحركة وبعد ترك العصا.")
         }
+        val allSamples = baseline + afterRelease
+        val hasOutOfRangeValue = allSamples.any { sample ->
+            sample.leftX !in 0..255 || sample.leftY !in 0..255 ||
+                sample.rightX !in 0..255 || sample.rightY !in 0..255
+        }
+        if (hasOutOfRangeValue) {
+            return result(StickReturnStatus.INSUFFICIENT_DATA, baseline, afterRelease,
+                "توجد قراءة خارج نطاق العصا الخام (0–255)؛ استُبعدت النتيجة لحماية التشخيص من بيانات غير صالحة.")
+        }
         val before = estimates(baseline)
         val after = estimates(afterRelease)
         val baselineStable = before.values.all { it.range <= MAX_RANGE && it.mad <= MAX_MAD }
