@@ -51,6 +51,26 @@ class StickCalibrationOptimizationAdvisorTest {
         assertEquals(StickOptimizationPriority.REVIEW, offset.priority)
     }
 
+    @Test fun nonFiniteCenterEstimatesAreNeverTrustedForOffsetFindings() {
+        val invalidMedian = AxisCalibrationEstimate(Double.NaN, 6.5, 0.0, 134, 134)
+        val invalidOffset = AxisCalibrationEstimate(134.0, Double.POSITIVE_INFINITY, 0.0, 134, 134)
+        val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
+        val center = StickCalibrationAdvice(
+            StickAdviceStatus.POSSIBLE_CENTER_OFFSET, 120,
+            invalidMedian, invalidOffset, centered, centered, 1.0, "invalid numeric estimate"
+        )
+
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, center = center
+        ).findings
+
+        assertTrue(findings.none { it.code == "CENTER_OFFSET" })
+        assertEquals(
+            listOf("LX", "RX"),
+            findings.single { it.code == "CENTER_CAPTURE_NOT_TRUSTWORTHY" }.axes
+        )
+    }
+
     @Test fun unstableAxesAreNotIncludedInCenterOffsetEvidence() {
         val movingOffset = AxisCalibrationEstimate(140.0, 12.5, 0.0, 100, 180)
         val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
