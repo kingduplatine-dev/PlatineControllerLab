@@ -18,7 +18,12 @@ object StickCalibrationOptimizationAdvisor {
             // Judge each axis from its own stationary spread and noise. A bad
             // capture on one stick must not erase trustworthy evidence on another.
             val trustworthy = axisEstimates.filter { (_, estimate) ->
-                estimate.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
+                estimate.median.isFinite() &&
+                    estimate.offsetFromNominal.isFinite() &&
+                    estimate.medianAbsoluteDeviation.isFinite() &&
+                    estimate.medianAbsoluteDeviation >= 0.0 &&
+                    estimate.range >= 0 &&
+                    estimate.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
                     estimate.medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
             }
             val untrustworthy = axisEstimates.filterNot { it in trustworthy }.map { it.first }
