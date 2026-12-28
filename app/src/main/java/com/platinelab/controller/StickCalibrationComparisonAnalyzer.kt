@@ -164,13 +164,26 @@ object StickCalibrationComparisonAnalyzer {
     private fun isAxisComparable(axis: AxisCalibrationEstimate): Boolean =
         axis.isTrustworthyStationaryCaptureAxis()
 
+    private fun AxisCalibrationEstimate.hasValidConfidenceInputs(): Boolean =
+        median.isFinite() &&
+            min in 0..255 && max in 0..255 &&
+            min <= max &&
+            median in min.toDouble()..max.toDouble() &&
+            offsetFromNominal.isFinite() &&
+            abs(offsetFromNominal - (median - StickCalibrationAdvice.NOMINAL_CENTER)) <= 0.001 &&
+            medianAbsoluteDeviation.isFinite() &&
+            medianAbsoluteDeviation >= 0.0 &&
+            medianAbsoluteDeviation <= range.toDouble()
+
     /** Confidence must match the same sample-volume and worst-axis quality formula as the advisor. */
     private fun hasConsistentConfidence(capture: StickCalibrationAdvice): Boolean {
         if (!capture.confidence.isFinite() || capture.confidence !in 0.0..1.0) return false
-        // Validate confidence against the axes that remain trustworthy. A corrupted
-        // axis must be excluded independently rather than poisoning the other three.
+        // Confidence is computed from all structurally valid axes, including
+        // noisy/moving axes that are later excluded from the comparison itself.
+        // This mirrors the advisor's confidence formula without letting corrupted
+        // metadata on one axis invalidate otherwise comparable axes.
         val axes = listOf(capture.leftX, capture.leftY, capture.rightX, capture.rightY)
-            .filter { it.isTrustworthyStationaryCaptureAxis() }
+            .filter { it.hasValidConfidenceInputs() }
         if (axes.isEmpty()) return false
         val worstRange = axes.maxOf { it.range }
         val worstMad = axes.maxOf { it.medianAbsoluteDeviation }
