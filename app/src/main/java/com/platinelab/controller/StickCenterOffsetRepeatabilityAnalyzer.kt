@@ -50,8 +50,9 @@ object StickCenterOffsetRepeatabilityAnalyzer {
             val values = distinct.mapNotNull { capture ->
                 val estimate = capture.advice.axis(name) ?: return@mapNotNull null
                 val axisIsStable = capture.advice.sampleCount >= StickCalibrationAdvice.MIN_SAMPLES &&
-                    estimate.range <= StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
-                    estimate.medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
+                    capture.advice.confidence.isFinite() &&
+                    capture.advice.confidence in 0.0..1.0 &&
+                    estimate.isTrustworthyStationaryCaptureAxis()
                 estimate.offsetFromNominal.takeIf { axisIsStable }
             }
             val positive = values.count { it >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }
