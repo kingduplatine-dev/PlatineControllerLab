@@ -57,6 +57,8 @@ data class StickCalibrationAdvice(
 ) {
     val centerCorrectionSuggested: Boolean
         get() = status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET &&
+            confidence.isFinite() &&
+            confidence in 0.0..1.0 &&
             confidence >= MIN_CORRECTION_CONFIDENCE
 
     companion object {
