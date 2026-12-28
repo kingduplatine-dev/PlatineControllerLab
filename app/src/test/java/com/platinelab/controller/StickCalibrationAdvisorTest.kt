@@ -108,6 +108,23 @@ class StickCalibrationAdvisorTest {
         assertTrue(result.confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE)
     }
 
+    @Test fun corruptedConfidenceCannotSuggestCenterCorrection() {
+        val valid = StickCalibrationAdvisor.analyze(
+            List(120) { DualSenseStickSample(140, 127, 128, 127) }
+        )!!
+        val invalidConfidences = listOf(
+            Double.NaN,
+            Double.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY,
+            1.01,
+            -0.01
+        )
+
+        invalidConfidences.forEach { confidence ->
+            assertTrue(!valid.copy(confidence = confidence).centerCorrectionSuggested)
+        }
+    }
+
     @Test fun allFourAxisOffsetsEqualTheirMedianMinusNominalCenter() {
         val data = List(120) { DualSenseStickSample(131, 129, 130, 127) }
         val result = StickCalibrationAdvisor.analyze(data)
