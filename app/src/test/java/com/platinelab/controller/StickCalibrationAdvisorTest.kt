@@ -10,6 +10,20 @@ class StickCalibrationAdvisorTest {
     private fun samples(x: Int = 128, y: Int = 127, count: Int = 120) =
         List(count) { DualSenseStickSample(x, y, 128, 127) }
 
+    @Test fun rejectsRawStickSamplesOutsideUnsignedByteRange() {
+        val invalidSamples = listOf(
+            DualSenseStickSample(256, 127, 128, 127),
+            DualSenseStickSample(128, -1, 128, 127),
+            DualSenseStickSample(128, 127, 256, 127),
+            DualSenseStickSample(128, 127, 128, -1)
+        )
+
+        invalidSamples.forEach { invalid ->
+            val data = List(120) { invalid }
+            assertNull(StickCalibrationAdvisor.analyze(data))
+        }
+    }
+
     @Test fun requiresEnoughSamples() {
         assertNull(StickCalibrationAdvisor.analyze(samples(count = 29)))
     }
