@@ -167,7 +167,11 @@ object StickCalibrationComparisonAnalyzer {
     /** Confidence must match the same sample-volume and worst-axis quality formula as the advisor. */
     private fun hasConsistentConfidence(capture: StickCalibrationAdvice): Boolean {
         if (!capture.confidence.isFinite() || capture.confidence !in 0.0..1.0) return false
+        // Validate confidence against the axes that remain trustworthy. A corrupted
+        // axis must be excluded independently rather than poisoning the other three.
         val axes = listOf(capture.leftX, capture.leftY, capture.rightX, capture.rightY)
+            .filter { it.isTrustworthyStationaryCaptureAxis() }
+        if (axes.isEmpty()) return false
         val worstRange = axes.maxOf { it.range }
         val worstMad = axes.maxOf { it.medianAbsoluteDeviation }
         val sampleFactor = (capture.sampleCount.toDouble() / 120.0).coerceIn(0.0, 1.0)
