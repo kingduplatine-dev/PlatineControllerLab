@@ -74,6 +74,15 @@ object StickCalibrationAdvisor {
     fun analyze(samples: List<DualSenseStickSample>): StickCalibrationAdvice? {
         if (samples.size < StickCalibrationAdvice.MIN_SAMPLES) return null
 
+        // HID stick coordinates are unsigned bytes. Reject corrupted samples
+        // before estimating offsets or allowing a center-calibration suggestion.
+        if (samples.any { sample ->
+                sample.leftX !in 0..255 ||
+                    sample.leftY !in 0..255 ||
+                    sample.rightX !in 0..255 ||
+                    sample.rightY !in 0..255
+            }) return null
+
         val axes = listOf(
             samples.map { it.leftX },
             samples.map { it.leftY },
