@@ -165,6 +165,23 @@ class StickCalibrationComparisonAnalyzerTest {
         assertEquals(listOf("LX", "RX"), result.excludedAxes)
     }
 
+    @Test fun rejectsComparisonWhenConfidenceMetadataIsInvalid() {
+        val valid = StickCalibrationAdvisor.analyze(
+            List(120) { DualSenseStickSample(128, 127, 128, 127) }
+        )!!
+        val invalidConfidence = valid.copy(confidence = Double.NaN)
+        val excessiveConfidence = valid.copy(confidence = 1.01)
+
+        assertEquals(
+            CalibrationComparisonStatus.INCOMPARABLE,
+            StickCalibrationComparisonAnalyzer.analyze(invalidConfidence, valid).status
+        )
+        assertEquals(
+            CalibrationComparisonStatus.INCOMPARABLE,
+            StickCalibrationComparisonAnalyzer.analyze(valid, excessiveConfidence).status
+        )
+    }
+
     @Test fun recognizesEquivalentCapturesAsUnchanged() {
         val result = StickCalibrationComparisonAnalyzer.analyze(capture(130), capture(130))
         assertEquals(CalibrationComparisonStatus.UNCHANGED, result.status)
