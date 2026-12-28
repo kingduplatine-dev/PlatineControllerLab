@@ -125,6 +125,23 @@ class StickCalibrationAdvisorTest {
         }
     }
 
+    @Test fun everyAxisMustPassStationaryQualityGateBeforeCorrectionIsSuggested() {
+        val valid = StickCalibrationAdvisor.analyze(
+            List(120) { DualSenseStickSample(140, 127, 128, 127) }
+        )!!
+        val invalidAxes = listOf(
+            valid.copy(leftX = valid.leftX.copy(median = Double.NaN)),
+            valid.copy(leftY = valid.leftY.copy(offsetFromNominal = Double.POSITIVE_INFINITY)),
+            valid.copy(rightX = valid.rightX.copy(medianAbsoluteDeviation = Double.NaN)),
+            valid.copy(rightY = valid.rightY.copy(max = 256))
+        )
+
+        invalidAxes.forEach { advice ->
+            assertTrue(!advice.centerCorrectionSuggested)
+        }
+        assertTrue(valid.centerCorrectionSuggested)
+    }
+
     @Test fun allFourAxisOffsetsEqualTheirMedianMinusNominalCenter() {
         val data = List(120) { DualSenseStickSample(131, 129, 130, 127) }
         val result = StickCalibrationAdvisor.analyze(data)
