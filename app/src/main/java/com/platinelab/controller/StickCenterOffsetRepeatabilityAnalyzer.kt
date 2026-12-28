@@ -21,6 +21,8 @@ data class AxisCenterOffsetRepeatability(
     val affectedCaptureCount: Int,
     val positiveOffsetCount: Int,
     val negativeOffsetCount: Int,
+    val medianAbsoluteOffset: Double?,
+    val absoluteOffsetRange: Double?,
     val status: CenterOffsetRepeatabilityStatus
 )
 
@@ -58,6 +60,9 @@ object StickCenterOffsetRepeatabilityAnalyzer {
             val positive = values.count { it >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }
             val negative = values.count { it <= -StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }
             val affected = positive + negative
+            val affectedMagnitudes = values.filter { abs(it) >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD }.map(::abs).sorted()
+            val medianAbsoluteOffset = affectedMagnitudes.medianOrNull()
+            val absoluteOffsetRange = affectedMagnitudes.takeIf { it.isNotEmpty() }?.let { it.last() - it.first() }
             val status = when {
                 values.size < MIN_VALID_CAPTURES -> CenterOffsetRepeatabilityStatus.INSUFFICIENT_CAPTURES
                 positive > 0 && negative > 0 && affected >= MIN_REPEATED_OFFSETS ->
@@ -73,6 +78,8 @@ object StickCenterOffsetRepeatabilityAnalyzer {
                 affectedCaptureCount = affected,
                 positiveOffsetCount = positive,
                 negativeOffsetCount = negative,
+                medianAbsoluteOffset = medianAbsoluteOffset,
+                absoluteOffsetRange = absoluteOffsetRange,
                 status = status
             )
         }
@@ -81,6 +88,12 @@ object StickCenterOffsetRepeatabilityAnalyzer {
             axes = axes,
             explanation = "تُقارن اختبارات ثبات مستقلة لكل محور. يلزم ثلاثة اختبارات صالحة على الأقل؛ تكرار الانحراف مؤشر للمراجعة وليس إثباتًا لعطل المستشعر."
         )
+    }
+
+    private fun List<Double>.medianOrNull(): Double? {
+        if (isEmpty()) return null
+        val middle = size / 2
+        return if (size % 2 == 1) this[middle] else (this[middle - 1] + this[middle]) / 2.0
     }
 
     private fun StickCalibrationAdvice.axis(name: String): AxisCalibrationEstimate? = when (name) {
