@@ -66,7 +66,7 @@ class StickCalibrationOptimizationAdvisorTest {
 
         assertTrue(findings.none { it.code == "CENTER_OFFSET" })
         assertEquals(
-            listOf("LX", "RX"),
+            listOf("LX", "LY"),
             findings.single { it.code == "CENTER_CAPTURE_NOT_TRUSTWORTHY" }.axes
         )
     }
