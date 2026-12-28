@@ -59,7 +59,10 @@ data class StickCalibrationAdvice(
         get() = status == StickAdviceStatus.POSSIBLE_CENTER_OFFSET &&
             confidence.isFinite() &&
             confidence in 0.0..1.0 &&
-            confidence >= MIN_CORRECTION_CONFIDENCE
+            confidence >= MIN_CORRECTION_CONFIDENCE &&
+            listOf(leftX, leftY, rightX, rightY).all {
+                it.isTrustworthyStationaryCaptureAxis()
+            }
 
     companion object {
         const val NOMINAL_CENTER = 127.5
