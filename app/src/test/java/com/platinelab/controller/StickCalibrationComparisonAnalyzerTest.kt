@@ -171,6 +171,7 @@ class StickCalibrationComparisonAnalyzerTest {
         )!!
         val invalidConfidence = valid.copy(confidence = Double.NaN)
         val excessiveConfidence = valid.copy(confidence = 1.01)
+        val inconsistentConfidence = valid.copy(confidence = 0.75)
 
         assertEquals(
             CalibrationComparisonStatus.INCOMPARABLE,
@@ -179,6 +180,10 @@ class StickCalibrationComparisonAnalyzerTest {
         assertEquals(
             CalibrationComparisonStatus.INCOMPARABLE,
             StickCalibrationComparisonAnalyzer.analyze(valid, excessiveConfidence).status
+        )
+        assertEquals(
+            CalibrationComparisonStatus.INCOMPARABLE,
+            StickCalibrationComparisonAnalyzer.analyze(inconsistentConfidence, valid).status
         )
     }
 
