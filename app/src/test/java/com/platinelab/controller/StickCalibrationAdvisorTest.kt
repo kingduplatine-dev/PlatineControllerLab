@@ -24,6 +24,25 @@ class StickCalibrationAdvisorTest {
         }
     }
 
+    @Test fun rejectsOneCorruptedReportEvenWhenTheRestOfTheStationaryCaptureIsValid() {
+        val valid = DualSenseStickSample(128, 127, 128, 127)
+        val invalidReports = listOf(
+            DualSenseStickSample(-1, 127, 128, 127),
+            DualSenseStickSample(256, 127, 128, 127),
+            DualSenseStickSample(128, -1, 128, 127),
+            DualSenseStickSample(128, 256, 128, 127),
+            DualSenseStickSample(128, 127, -1, 127),
+            DualSenseStickSample(128, 127, 256, 127),
+            DualSenseStickSample(128, 127, 128, -1),
+            DualSenseStickSample(128, 127, 128, 256)
+        )
+
+        invalidReports.forEach { invalid ->
+            val capture = List(119) { valid } + invalid
+            assertNull(StickCalibrationAdvisor.analyze(capture))
+        }
+    }
+
     @Test fun sharedStationaryAxisGateAcceptsBoundaryQualityAndRejectsImpossibleEstimates() {
         val validBoundary = AxisCalibrationEstimate(
             median = 128.0,
