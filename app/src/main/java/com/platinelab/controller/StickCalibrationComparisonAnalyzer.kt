@@ -147,9 +147,17 @@ object StickCalibrationComparisonAnalyzer {
             CalibrationComparisonStatus.MIXED -> "النتائج متفاوتة بين المحاور أو بين مقاييس المحور نفسه؛ لا يمكن إعلان تحسن شامل. $counts"
             CalibrationComparisonStatus.INCOMPARABLE -> "التسجيلان غير صالحين للمقارنة. $counts"
         }
+        // Sample volume affects confidence even when the individual axis gates pass.
+        // Keep that context visible so a short capture is not mistaken for equally
+        // strong evidence as a longer independent capture.
+        val captureQualityNote = " عدد عينات خط الأساس=${before.sampleCount} (الثقة=${"%.1f".format(java.util.Locale.ROOT, before.confidence * 100)}%)؛ " +
+            "عدد عينات ما بعد المعايرة=${after.sampleCount} (الثقة=${"%.1f".format(java.util.Locale.ROOT, after.confidence * 100)}%)."
         val exclusionNote = if (excludedAxes.isEmpty()) "" else
             " المحاور المستبعدة لعدم ثباتها في أحد التسجيلين: ${excludedAxes.joinToString()}."
-        return StickCalibrationComparison(status, improved, unchanged, regressed, mixed, comparisons, explanation + exclusionNote, excludedAxes)
+        return StickCalibrationComparison(
+            status, improved, unchanged, regressed, mixed, comparisons,
+            explanation + captureQualityNote + exclusionNote, excludedAxes
+        )
     }
 
     private fun isAxisComparable(axis: AxisCalibrationEstimate): Boolean =
