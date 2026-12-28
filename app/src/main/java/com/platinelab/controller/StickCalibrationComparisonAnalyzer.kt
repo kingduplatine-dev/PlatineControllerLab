@@ -82,8 +82,7 @@ object StickCalibrationComparisonAnalyzer {
         if (before == null || after == null ||
             before.sampleCount < StickCalibrationAdvice.MIN_SAMPLES ||
             after.sampleCount < StickCalibrationAdvice.MIN_SAMPLES ||
-            !before.confidence.isFinite() || before.confidence !in 0.0..1.0 ||
-            !after.confidence.isFinite() || after.confidence !in 0.0..1.0
+            !hasConsistentConfidence(before) || !hasConsistentConfidence(after)
         ) {
             return StickCalibrationComparison(
                 CalibrationComparisonStatus.INCOMPARABLE, 0, 0, 0, 0, emptyMap(),
@@ -164,4 +163,18 @@ object StickCalibrationComparisonAnalyzer {
 
     private fun isAxisComparable(axis: AxisCalibrationEstimate): Boolean =
         axis.isTrustworthyStationaryCaptureAxis()
+
+    /** Confidence must match the same sample-volume and worst-axis quality formula as the advisor. */
+    private fun hasConsistentConfidence(capture: StickCalibrationAdvice): Boolean {
+        if (!capture.confidence.isFinite() || capture.confidence !in 0.0..1.0) return false
+        val axes = listOf(capture.leftX, capture.leftY, capture.rightX, capture.rightY)
+        if (axes.any { !it.isTrustworthyStationaryCaptureAxis() }) return false
+        val worstRange = axes.maxOf { it.range }
+        val worstMad = axes.maxOf { it.medianAbsoluteDeviation }
+        val sampleFactor = (capture.sampleCount.toDouble() / 120.0).coerceIn(0.0, 1.0)
+        val rangeFactor = (1.0 - worstRange.toDouble() / (StickCalibrationAdvice.MAX_STATIONARY_RANGE + 1)).coerceIn(0.0, 1.0)
+        val noiseFactor = (1.0 - worstMad / (StickCalibrationAdvice.MAX_STATIONARY_MAD + 0.01)).coerceIn(0.0, 1.0)
+        val expected = (sampleFactor * rangeFactor * noiseFactor).coerceIn(0.0, 1.0)
+        return abs(capture.confidence - expected) <= 0.001
+    }
 }
