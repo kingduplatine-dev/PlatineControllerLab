@@ -59,7 +59,12 @@ class StickCalibrationAdvisorTest {
             validBoundary.copy(median = 133.0, offsetFromNominal = 5.5),
             validBoundary.copy(medianAbsoluteDeviation = -0.1),
             validBoundary.copy(medianAbsoluteDeviation = 2.1),
-            validBoundary.copy(min = 123, max = 132, medianAbsoluteDeviation = 0.0)
+            validBoundary.copy(min = 123, max = 132, medianAbsoluteDeviation = 0.0),
+            validBoundary.copy(median = Double.NaN),
+            validBoundary.copy(median = Double.POSITIVE_INFINITY),
+            validBoundary.copy(offsetFromNominal = Double.NaN),
+            validBoundary.copy(medianAbsoluteDeviation = Double.POSITIVE_INFINITY),
+            validBoundary.copy(max = 256)
         )
         invalidEstimates.forEach { estimate ->
             assertTrue(!estimate.isTrustworthyStationaryCaptureAxis())
