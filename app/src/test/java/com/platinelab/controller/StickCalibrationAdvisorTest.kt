@@ -24,6 +24,29 @@ class StickCalibrationAdvisorTest {
         }
     }
 
+    @Test fun sharedStationaryAxisGateAcceptsBoundaryQualityAndRejectsImpossibleEstimates() {
+        val validBoundary = AxisCalibrationEstimate(
+            median = 128.0,
+            offsetFromNominal = 0.5,
+            medianAbsoluteDeviation = 2.0,
+            min = 124,
+            max = 132
+        )
+        assertTrue(validBoundary.isTrustworthyStationaryCaptureAxis())
+
+        val invalidEstimates = listOf(
+            validBoundary.copy(min = -1),
+            validBoundary.copy(min = 129, max = 128),
+            validBoundary.copy(median = 133.0, offsetFromNominal = 5.5),
+            validBoundary.copy(medianAbsoluteDeviation = -0.1),
+            validBoundary.copy(medianAbsoluteDeviation = 2.1),
+            validBoundary.copy(min = 123, max = 132, medianAbsoluteDeviation = 0.0)
+        )
+        invalidEstimates.forEach { estimate ->
+            assertTrue(!estimate.isTrustworthyStationaryCaptureAxis())
+        }
+    }
+
     @Test fun requiresEnoughSamples() {
         assertNull(StickCalibrationAdvisor.analyze(samples(count = 29)))
     }
