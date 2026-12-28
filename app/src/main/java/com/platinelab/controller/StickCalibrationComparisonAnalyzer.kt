@@ -81,7 +81,9 @@ object StickCalibrationComparisonAnalyzer {
     ): StickCalibrationComparison {
         if (before == null || after == null ||
             before.sampleCount < StickCalibrationAdvice.MIN_SAMPLES ||
-            after.sampleCount < StickCalibrationAdvice.MIN_SAMPLES
+            after.sampleCount < StickCalibrationAdvice.MIN_SAMPLES ||
+            !before.confidence.isFinite() || before.confidence !in 0.0..1.0 ||
+            !after.confidence.isFinite() || after.confidence !in 0.0..1.0
         ) {
             return StickCalibrationComparison(
                 CalibrationComparisonStatus.INCOMPARABLE, 0, 0, 0, 0, emptyMap(),
