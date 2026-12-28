@@ -84,6 +84,10 @@ class StickCenterOffsetRepeatabilityAnalyzerTest {
         )
         assertEquals(CenterOffsetRepeatabilityStatus.REPEATED_OFFSET, result.axes.getValue("LX").status)
         assertEquals(2, result.axes.getValue("LX").affectedCaptureCount)
+        assertEquals(3.5, result.axes.getValue("LX").medianAbsoluteOffset!!, 0.001)
+        assertEquals(1.0, result.axes.getValue("LX").absoluteOffsetRange!!, 0.001)
+        assertEquals(null, result.axes.getValue("LY").medianAbsoluteOffset)
+        assertEquals(null, result.axes.getValue("LY").absoluteOffsetRange)
         assertEquals(CenterOffsetRepeatabilityStatus.NO_REPEATED_OFFSET, result.axes.getValue("LY").status)
     }
 
