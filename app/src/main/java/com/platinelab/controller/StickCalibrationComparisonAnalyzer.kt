@@ -168,7 +168,6 @@ object StickCalibrationComparisonAnalyzer {
     private fun hasConsistentConfidence(capture: StickCalibrationAdvice): Boolean {
         if (!capture.confidence.isFinite() || capture.confidence !in 0.0..1.0) return false
         val axes = listOf(capture.leftX, capture.leftY, capture.rightX, capture.rightY)
-        if (axes.any { !it.isTrustworthyStationaryCaptureAxis() }) return false
         val worstRange = axes.maxOf { it.range }
         val worstMad = axes.maxOf { it.medianAbsoluteDeviation }
         val sampleFactor = (capture.sampleCount.toDouble() / 120.0).coerceIn(0.0, 1.0)
