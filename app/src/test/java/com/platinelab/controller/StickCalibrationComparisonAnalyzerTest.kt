@@ -52,6 +52,9 @@ class StickCalibrationComparisonAnalyzerTest {
         val result = StickCalibrationComparisonAnalyzer.analyze(capture(136), capture(129))
         assertEquals(CalibrationComparisonStatus.IMPROVED, result.status)
         assertTrue(result.improvedAxes > 0)
+        assertTrue(result.explanation.contains("عدد عينات خط الأساس=120"))
+        assertTrue(result.explanation.contains("عدد عينات ما بعد المعايرة=120"))
+        assertTrue(result.explanation.contains("الثقة="))
         assertEquals(8.5, result.axes.getValue("LX").beforeAbsoluteOffset, 0.001)
         assertEquals(1.5, result.axes.getValue("LX").afterAbsoluteOffset, 0.001)
     }
