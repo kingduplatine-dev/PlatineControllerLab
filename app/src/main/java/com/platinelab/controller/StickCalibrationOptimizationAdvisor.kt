@@ -52,7 +52,7 @@ object StickCalibrationOptimizationAdvisor {
                 findings += StickOptimizationFinding(
                     "REPEATED_STATIONARY_CENTER_OFFSET", StickOptimizationPriority.REVIEW, repeated.keys.sorted(),
                     repeated.toSortedMap().map { (axis, value) ->
-                        "$axis: ${value.affectedCaptureCount}/${value.validCaptureCount} اختبارات صالحة؛ موجب=${value.positiveOffsetCount}؛ سالب=${value.negativeOffsetCount}"
+                        "$axis: ${value.affectedCaptureCount}/${value.validCaptureCount} اختبارات صالحة؛ موجب=${value.positiveOffsetCount}؛ سالب=${value.negativeOffsetCount}؛ وسيط مقدار الانحراف المطلق=${value.medianAbsoluteOffset}؛ تشتت المقدار (أقصى-أدنى)=${value.absoluteOffsetRange}"
                     }.joinToString(" | "),
                     "تكرر انحراف المركز في الاتجاه نفسه عبر اختبارات ثبات مستقلة. أعد التحقق ثم راجع المعايرة المدعومة؛ هذا مؤشر مراجعة وليس إثباتًا لعطل، ولا تُعدّل القيم تلقائيًا."
                 )
