@@ -28,6 +28,23 @@ data class AxisCalibrationEstimate(
     val range: Int get() = max - min
 }
 
+/**
+ * Shared quality gate for downstream consumers of a stationary axis estimate.
+ * Keeps the advisor and before/after comparison from trusting different data.
+ */
+internal fun AxisCalibrationEstimate.isTrustworthyStationaryCaptureAxis(): Boolean =
+    median.isFinite() &&
+        min in 0..255 && max in 0..255 &&
+        min <= max &&
+        median in min.toDouble()..max.toDouble() &&
+        offsetFromNominal.isFinite() &&
+        kotlin.math.abs(offsetFromNominal - (median - StickCalibrationAdvice.NOMINAL_CENTER)) <= 0.001 &&
+        medianAbsoluteDeviation.isFinite() &&
+        medianAbsoluteDeviation >= 0.0 &&
+        range in 0..StickCalibrationAdvice.MAX_STATIONARY_RANGE &&
+        medianAbsoluteDeviation <= range.toDouble() &&
+        medianAbsoluteDeviation <= StickCalibrationAdvice.MAX_STATIONARY_MAD
+
 data class StickCalibrationAdvice(
     val status: StickAdviceStatus,
     val sampleCount: Int,
