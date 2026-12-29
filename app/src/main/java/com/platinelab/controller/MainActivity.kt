@@ -525,7 +525,12 @@ class MainActivity : Activity() {
                             MOTION_TRANSITION_OUTLIERS: 'قفزات في انتقالات الحركة'
                           };
                           const priorityLabels = { ACTION: 'يتطلب فحصًا', REVIEW: 'يحتاج مراجعة', INFO: 'معلومة' };
-                          for (const finding of findings) {
+                          const priorityOrder = { ACTION: 0, REVIEW: 1, INFO: 2 };
+                          const orderedFindings = findings
+                            .map((finding, index) => ({ finding, index }))
+                            .sort((a, b) => (priorityOrder[a.finding.priority] ?? 3) - (priorityOrder[b.finding.priority] ?? 3) || a.index - b.index)
+                            .map(entry => entry.finding);
+                          for (const finding of orderedFindings) {
                             const axes = Array.isArray(finding.axes) ? finding.axes : [];
                             const priority = finding.priority || 'INFO';
                             const code = finding.code || 'UNKNOWN_FINDING';
