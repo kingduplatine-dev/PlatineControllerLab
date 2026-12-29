@@ -24,6 +24,6 @@ test('every optimization advisor finding has an Arabic UI label', () => {
   assert.ok(findingCodes.size > 0, 'Advisor finding codes must be discovered');
   const missing = [...findingCodes].filter(code => !labeledCodes.has(code)).sort();
   assert.deepEqual(missing, [], 'Every advisor finding must have a user-facing Arabic label');
-  assert.match(activity, /const priorityOrder = \\{ ACTION: 0, REVIEW: 1, INFO: 2 \\}/, 'Action findings must be shown before review and informational findings');
-  assert.match(activity, /for \\(const finding of orderedFindings\\)/, 'The UI must render findings in priority order');
+  assert.match(activity, /const priorityOrder = \{ ACTION: 0, REVIEW: 1, INFO: 2 \}/, 'Action findings must be shown before review and informational findings');
+  assert.match(activity, /for \(const finding of orderedFindings\)/, 'The UI must render findings in priority order');
 });
