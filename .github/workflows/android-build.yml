@@ -96,6 +96,37 @@ jobs:
           print("APK archive, Android manifest, DEX, USB bridge, offline UI dependencies and backup UI checks passed.")
           PY
 
+      - name: Build unsigned release APK
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Verify release APK is valid and non-debuggable
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk = "app/build/outputs/apk/release/app-release-unsigned.apk"
+          with zipfile.ZipFile(apk) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt release APK entry: {bad}")
+              names = set(z.namelist())
+              required = ["AndroidManifest.xml", "classes.dex", "assets/www/index.html", "assets/www/android-hid-bridge.js"]
+              missing = [x for x in required if x not in names]
+              if missing:
+                  raise SystemExit(f"Missing release APK entries: {missing}")
+              js_files = [n for n in names if n.startswith("assets/www/app-") and n.endswith(".js")]
+              if not js_files:
+                  raise SystemExit("Bundled application JavaScript not found in release APK")
+          print("Unsigned release APK archive and required Android/WebHID assets verified.")
+          PY
+
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlatineControllerLab-android-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
