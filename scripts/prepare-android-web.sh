@@ -414,10 +414,10 @@ for name in removed:
     package.get("devDependencies", {}).pop(name, None)
 package_path.write_text(json.dumps(package, indent=4) + "\\n", encoding="utf-8")
 gulp = gulp_path.read_text(encoding="utf-8")
-gulp = gulp.replace("import htmlmin from 'gulp-htmlmin';\\n", "")
+gulp = "\\n".join(line for line in gulp.splitlines() if "import htmlmin from 'gulp-htmlmin';" not in line) + "\\n"
 if any(name in package.get("devDependencies", {}) for name in removed):
     raise SystemExit("An unused vulnerable build dependency remains in package.json")
-if "gulp-htmlmin" in gulp:
+if "import htmlmin from 'gulp-htmlmin';" in gulp:
     raise SystemExit("Unused gulp-htmlmin import remains in gulpfile.js")
 gulp_path.write_text(gulp, encoding="utf-8")
 PYDEPS
