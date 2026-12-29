@@ -102,6 +102,8 @@ jobs:
       - name: Verify release APK is valid and non-debuggable
         run: |
           python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
           import zipfile
           apk = "app/build/outputs/apk/release/app-release-unsigned.apk"
           with zipfile.ZipFile(apk) as z:
@@ -116,7 +118,16 @@ jobs:
               js_files = [n for n in names if n.startswith("assets/www/app-") and n.endswith(".js")]
               if not js_files:
                   raise SystemExit("Bundled application JavaScript not found in release APK")
-          print("Unsigned release APK archive and required Android/WebHID assets verified.")
+          manifests = glob.glob("app/build/intermediates/merged_manifest/release/**/AndroidManifest.xml", recursive=True)
+          if not manifests:
+              raise SystemExit("Merged release manifest not found; cannot verify debuggable flag")
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          for path in manifests:
+              root = ET.parse(path).getroot()
+              app = root.find("application")
+              if app is not None and app.get(android_ns + "debuggable", "false").lower() == "true":
+                  raise SystemExit(f"Release manifest is debuggable: {path}")
+          print("Unsigned release APK archive, required Android/WebHID assets and non-debuggable merged manifest verified.")
           PY
 
       - name: Upload unsigned release APK
