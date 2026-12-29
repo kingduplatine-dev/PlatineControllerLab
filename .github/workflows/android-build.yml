@@ -19,6 +19,11 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-22.04
     timeout-minutes: 35
+    env:
+      PLATINE_RELEASE_KEYSTORE_BASE64: ${{ secrets.PLATINE_RELEASE_KEYSTORE_BASE64 }}
+      PLATINE_RELEASE_STORE_PASSWORD: ${{ secrets.PLATINE_RELEASE_STORE_PASSWORD }}
+      PLATINE_RELEASE_KEY_ALIAS: ${{ secrets.PLATINE_RELEASE_KEY_ALIAS }}
+      PLATINE_RELEASE_KEY_PASSWORD: ${{ secrets.PLATINE_RELEASE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +53,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Prepare optional production release signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${PLATINE_RELEASE_KEYSTORE_BASE64}" && -n "${PLATINE_RELEASE_STORE_PASSWORD}" && -n "${PLATINE_RELEASE_KEY_ALIAS}" && -n "${PLATINE_RELEASE_KEY_PASSWORD}" ]]; then
+            printf '%s' "${PLATINE_RELEASE_KEYSTORE_BASE64}" | base64 --decode > "$RUNNER_TEMP/platine-release-keystore.jks"
+            chmod 600 "$RUNNER_TEMP/platine-release-keystore.jks"
+            echo "PLATINE_RELEASE_STORE_FILE=$RUNNER_TEMP/platine-release-keystore.jks" >> "$GITHUB_ENV"
+            echo "Production release signing is configured."
+          else
+            echo "Release signing secrets are incomplete; building an unsigned validation APK."
+          fi
 
       - name: Run Android unit tests (HID and calibration analyzers)
         run: gradle --no-daemon :app:testDebugUnitTest
@@ -111,7 +129,10 @@ jobs:
           import glob
           import xml.etree.ElementTree as ET
           import zipfile
-          apk = "app/build/outputs/apk/release/app-release-unsigned.apk"
+          release_apks = glob.glob("app/build/outputs/apk/release/app-release*.apk")
+          if len(release_apks) != 1:
+              raise SystemExit(f"Expected exactly one release APK, found: {release_apks}")
+          apk = release_apks[0]
           with zipfile.ZipFile(apk) as z:
               bad = z.testzip()
               if bad:
@@ -136,11 +157,25 @@ jobs:
           print("Unsigned release APK archive, required Android/WebHID assets and non-debuggable merged manifest verified.")
           PY
 
-      - name: Upload unsigned release APK
+      - name: Verify production APK signature when configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${PLATINE_RELEASE_KEYSTORE_BASE64}" && -n "${PLATINE_RELEASE_STORE_PASSWORD}" && -n "${PLATINE_RELEASE_KEY_ALIAS}" && -n "${PLATINE_RELEASE_KEY_PASSWORD}" ]]; then
+            apk=$(find app/build/outputs/apk/release -maxdepth 1 -name 'app-release*.apk' -print -quit)
+            apksigner=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+            test -n "$apk" && test -n "$apksigner"
+            "$apksigner" verify --verbose "$apk"
+            "$apksigner" verify --print-certs "$apk"
+          else
+            echo "No production signing secrets supplied; signature verification deferred."
+          fi
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: PlatineControllerLab-android-release-unsigned
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: PlatineControllerLab-android-release-apk
+          path: app/build/outputs/apk/release/app-release*.apk
           if-no-files-found: error
           retention-days: 30
 
