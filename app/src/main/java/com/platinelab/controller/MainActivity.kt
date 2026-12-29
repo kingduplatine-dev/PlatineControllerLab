@@ -1,6 +1,7 @@
 package com.platinelab.controller
 
 import android.app.Activity
+import java.io.ByteArrayInputStream
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
@@ -8,6 +9,7 @@ import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
@@ -35,8 +37,8 @@ class MainActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.mediaPlaybackRequiresUserGesture = true
             settings.useWideViewPort = true
@@ -46,8 +48,24 @@ class MainActivity : Activity() {
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: android.webkit.WebResourceRequest
-                ): android.webkit.WebResourceResponse? {
-                    return assetLoader.shouldInterceptRequest(request.url)
+                ): WebResourceResponse? {
+                    val url = request.url
+                    if (!isTrustedAssetUrl(url)) {
+                        Log.w("PlatineWebView", "BLOCKED_RESOURCE url=$url")
+                        return blockedWebResponse()
+                    }
+                    return assetLoader.shouldInterceptRequest(url) ?: blockedWebResponse()
+                }
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): Boolean {
+                    val allowed = isTrustedAssetUrl(request.url)
+                    if (!allowed) {
+                        Log.w("PlatineWebView", "BLOCKED_NAVIGATION url=${request.url}")
+                    }
+                    return !allowed
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
@@ -101,6 +119,20 @@ class MainActivity : Activity() {
         Log.i("PlatineWebView", "LOADING_LOCAL_PAGE")
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
     }
+
+    private fun isTrustedAssetUrl(url: android.net.Uri): Boolean =
+        url.scheme == "https" &&
+            url.host == "appassets.androidplatform.net" &&
+            url.path?.startsWith("/assets/") == true
+
+    private fun blockedWebResponse() = WebResourceResponse(
+        "text/plain",
+        "UTF-8",
+        403,
+        "Blocked",
+        emptyMap(),
+        ByteArrayInputStream(ByteArray(0))
+    )
 
     /**
      * Adds a small read-only diagnostics entry point. It never sends calibration
