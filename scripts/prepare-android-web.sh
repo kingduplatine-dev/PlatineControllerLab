@@ -409,14 +409,31 @@ import sys
 from pathlib import Path
 package_path, gulp_path = map(Path, sys.argv[1:])
 package = json.loads(package_path.read_text(encoding="utf-8"))
-for name in ("gulp-htmlmin", "gulp-svgmin", "rollup-stream"):
+removed = ("gulp-htmlmin", "gulp-svgmin", "rollup-stream")
+for name in removed:
     package.get("devDependencies", {}).pop(name, None)
 package_path.write_text(json.dumps(package, indent=4) + "\\n", encoding="utf-8")
 gulp = gulp_path.read_text(encoding="utf-8")
 gulp = gulp.replace("import htmlmin from 'gulp-htmlmin';\\n", "")
+if any(name in package.get("devDependencies", {}) for name in removed):
+    raise SystemExit("An unused vulnerable build dependency remains in package.json")
+if "gulp-htmlmin" in gulp:
+    raise SystemExit("Unused gulp-htmlmin import remains in gulpfile.js")
 gulp_path.write_text(gulp, encoding="utf-8")
 PYDEPS
 (cd "$WORK_DIR" && npm install --package-lock-only --ignore-scripts)
+node - "$WORK_DIR/package-lock.json" <<'PYLOCK'
+import json
+import sys
+from pathlib import Path
+lock = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+packages = lock.get("packages", {})
+removed = ("node_modules/gulp-htmlmin", "node_modules/gulp-svgmin", "node_modules/rollup-stream", "node_modules/html-minifier")
+present = [name for name in removed if name in packages]
+if present:
+    raise SystemExit("Unused vulnerable build dependency trees remain in lockfile: " + ", ".join(present))
+print("Unused legacy build plugins and vulnerable dependency trees removed from manifest and lockfile.")
+PYLOCK
 (cd "$WORK_DIR" && npm ci)
 # Apply only non-breaking fixes allowed by the pinned dependency ranges.
 # Keep unresolved advisories visible in the dedicated audit step; never force major upgrades.
