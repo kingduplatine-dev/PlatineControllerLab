@@ -117,7 +117,7 @@ jobs:
           print("APK archive, Android manifest, DEX, USB bridge, offline UI dependencies and backup UI checks passed.")
           PY
 
-      - name: Build unsigned release APK
+      - name: Build Release APK (signed when production secrets are configured)
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Run release-variant unit tests
@@ -157,7 +157,8 @@ jobs:
           print("Unsigned release APK archive, required Android/WebHID assets and non-debuggable merged manifest verified.")
           PY
 
-      - name: Verify production APK signature when configured
+      - name: Verify production APK signature and label artifact
+        id: release-signing
         shell: bash
         run: |
           set -euo pipefail
@@ -167,14 +168,17 @@ jobs:
             test -n "$apk" && test -n "$apksigner"
             "$apksigner" verify --verbose "$apk"
             "$apksigner" verify --print-certs "$apk"
+            echo "RELEASE_ARTIFACT_NAME=PlatineControllerLab-android-release-signed" >> "$GITHUB_ENV"
+            echo "Verified production-signed release APK."
           else
-            echo "No production signing secrets supplied; signature verification deferred."
+            echo "RELEASE_ARTIFACT_NAME=PlatineControllerLab-android-release-unsigned" >> "$GITHUB_ENV"
+            echo "No production signing secrets supplied; artifact will be clearly labeled unsigned."
           fi
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: PlatineControllerLab-android-release-apk
+          name: ${{ env.RELEASE_ARTIFACT_NAME }}
           path: app/build/outputs/apk/release/app-release*.apk
           if-no-files-found: error
           retention-days: 30
