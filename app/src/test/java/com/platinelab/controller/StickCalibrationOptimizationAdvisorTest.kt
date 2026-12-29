@@ -318,10 +318,10 @@ class StickCalibrationOptimizationAdvisorTest {
         val repeatability = StickCenterOffsetRepeatabilityAdvice(
             captureCount = 3,
             axes = mapOf(
-                "LX" to AxisCenterOffsetRepeatability(3, 3, 2, 2, 0, CenterOffsetRepeatabilityStatus.REPEATED_OFFSET),
-                "LY" to AxisCenterOffsetRepeatability(3, 3, 1, 1, 0, CenterOffsetRepeatabilityStatus.ISOLATED_OFFSET),
-                "RX" to AxisCenterOffsetRepeatability(3, 3, 2, 1, 1, CenterOffsetRepeatabilityStatus.DIRECTION_INCONSISTENT),
-                "RY" to AxisCenterOffsetRepeatability(3, 3, 0, 0, 0, CenterOffsetRepeatabilityStatus.NO_REPEATED_OFFSET)
+                "LX" to AxisCenterOffsetRepeatability(3, 3, 2, 2, 0, 3.5, 1.0, CenterOffsetRepeatabilityStatus.REPEATED_OFFSET),
+                "LY" to AxisCenterOffsetRepeatability(3, 3, 1, 1, 0, 2.5, 0.0, CenterOffsetRepeatabilityStatus.ISOLATED_OFFSET),
+                "RX" to AxisCenterOffsetRepeatability(3, 3, 2, 1, 1, 3.0, 2.0, CenterOffsetRepeatabilityStatus.DIRECTION_INCONSISTENT),
+                "RY" to AxisCenterOffsetRepeatability(3, 3, 0, 0, 0, null, null, CenterOffsetRepeatabilityStatus.NO_REPEATED_OFFSET)
             ),
             explanation = "mixed independent center evidence"
         )
