@@ -10,14 +10,14 @@ test('every optimization advisor finding has an Arabic UI label', () => {
   const activity = readFileSync(activityPath, 'utf8');
 
   const findingCodes = new Set(
-    [...advisor.matchAll(/StickOptimizationFinding\\(\\s*"([A-Z0-9_]+)"/g)]
+    [...advisor.matchAll(/StickOptimizationFinding\(\s*"([A-Z0-9_]+)"/g)]
       .map(match => match[1])
   );
-  const labelsBlock = activity.match(/const findingLabels = \\{([\\s\\S]*?)\\n\\s*\\};/);
+  const labelsBlock = activity.match(/const findingLabels = \{([\s\S]*?)\n\s*\};/);
   assert.ok(labelsBlock, 'MainActivity must define the findingLabels map');
 
   const labeledCodes = new Set(
-    [...labelsBlock[1].matchAll(/^\\s*([A-Z][A-Z0-9_]*)\\s*:/gm)]
+    [...labelsBlock[1].matchAll(/^\s*([A-Z][A-Z0-9_]*)\s*:/gm)]
       .map(match => match[1])
   );
 
