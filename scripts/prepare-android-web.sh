@@ -400,6 +400,24 @@ path.write_text(html.replace(css_needle, css_replacement, 1), encoding="utf-8")
 PY
 
 (cd "$WORK_DIR" && npm ci)
+# Remove unused upstream build plugins that introduce avoidable vulnerable trees.
+# The build uses html-minifier-terser directly; gulp-htmlmin, gulp-svgmin and
+# rollup-stream are not imported or called by the pinned gulpfile.
+python3 - "$WORK_DIR/package.json" "$WORK_DIR/gulpfile.js" <<'PYDEPS'
+import json
+import sys
+from pathlib import Path
+package_path, gulp_path = map(Path, sys.argv[1:])
+package = json.loads(package_path.read_text(encoding="utf-8"))
+for name in ("gulp-htmlmin", "gulp-svgmin", "rollup-stream"):
+    package.get("devDependencies", {}).pop(name, None)
+package_path.write_text(json.dumps(package, indent=4) + "\\n", encoding="utf-8")
+gulp = gulp_path.read_text(encoding="utf-8")
+gulp = gulp.replace("import htmlmin from 'gulp-htmlmin';\\n", "")
+gulp_path.write_text(gulp, encoding="utf-8")
+PYDEPS
+(cd "$WORK_DIR" && npm install --package-lock-only --ignore-scripts)
+(cd "$WORK_DIR" && npm ci)
 # Apply only non-breaking fixes allowed by the pinned dependency ranges.
 # Keep unresolved advisories visible in the dedicated audit step; never force major upgrades.
 (cd "$WORK_DIR" && npm audit fix || echo "npm audit fix reported remaining advisories; continuing to the explicit audit and build checks.")
