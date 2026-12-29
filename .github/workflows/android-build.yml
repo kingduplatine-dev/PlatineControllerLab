@@ -34,6 +34,37 @@ jobs:
       - name: Prepare original calibration GUI
         run: bash scripts/prepare-android-web.sh
 
+      - name: Audit upstream calibration build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          audit_file="$RUNNER_TEMP/dualshock-tools-npm-audit.json"
+          audit_status=0
+          npm --prefix "$RUNNER_TEMP/dualshock-tools" audit --json > "$audit_file" || audit_status=$?
+          node - "$audit_file" "$audit_status" <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const status = Number(process.argv[3]);
+          const counts = report.metadata?.vulnerabilities ?? {};
+          console.log("Upstream build-tool dependency audit:", JSON.stringify(counts));
+          for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+            const via = (item.via ?? []).map(entry =>
+              typeof entry === "string" ? entry : entry.title || entry.name || "advisory"
+            );
+            console.log(JSON.stringify({
+              package: name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable,
+              via
+            }));
+          }
+          if (status !== 0 && !report.vulnerabilities) {
+            console.log("npm audit exited", status, "without a vulnerability detail map.");
+          }
+          NODE
+
       - name: Run Virtual DualSense protocol and calibration tests
         env:
           UPSTREAM_DS5_CONTROLLER: ${{ runner.temp }}/dualshock-tools/js/controllers/ds5-controller.js
