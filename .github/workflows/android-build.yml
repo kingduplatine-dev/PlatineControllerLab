@@ -99,6 +99,9 @@ jobs:
       - name: Build unsigned release APK
         run: gradle --no-daemon :app:assembleRelease
 
+      - name: Run release-variant unit tests
+        run: gradle --no-daemon :app:testReleaseUnitTest
+
       - name: Verify release APK is valid and non-debuggable
         run: |
           python3 - <<'PY'
