@@ -399,7 +399,11 @@ if css_needle not in html:
 path.write_text(html.replace(css_needle, css_replacement, 1), encoding="utf-8")
 PY
 
-(cd "$WORK_DIR" && npm ci && npm run build:prod)
+(cd "$WORK_DIR" && npm ci)
+# Apply only non-breaking fixes allowed by the pinned dependency ranges.
+# Keep unresolved advisories visible in the dedicated audit step; never force major upgrades.
+(cd "$WORK_DIR" && npm audit fix || echo "npm audit fix reported remaining advisories; continuing to the explicit audit and build checks.")
+(cd "$WORK_DIR" && npm run build:prod)
 # Bundle all runtime UI dependencies locally. The Android app must render fully offline;
 # remote CDN failures previously left Bootstrap and Font Awesome styles unavailable.
 (cd "$WORK_DIR" && npm install --no-save --package-lock=false bootstrap@5.3.3 jquery@3.7.1 @fortawesome/fontawesome-free@6.6.0)
