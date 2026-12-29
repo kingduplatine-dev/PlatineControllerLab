@@ -37,6 +37,9 @@ jobs:
       - name: Run advisor UI label consistency test
         run: node --test tests/optimization-advisor-ui-labels.test.mjs
 
+      - name: Run Android WebView security regression tests
+        run: node --test tests/android-webview-security.test.mjs
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
