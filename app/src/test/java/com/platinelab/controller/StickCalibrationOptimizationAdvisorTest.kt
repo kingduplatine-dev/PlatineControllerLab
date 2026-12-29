@@ -116,6 +116,8 @@ class StickCalibrationOptimizationAdvisorTest {
         assertEquals("REPEATED_STATIONARY_CENTER_OFFSET", finding.code)
         assertEquals(listOf("LX"), finding.axes)
         assertEquals(StickOptimizationPriority.REVIEW, finding.priority)
+        assertTrue(finding.evidence.contains("وسيط مقدار الانحراف المطلق=3.5"))
+        assertTrue(finding.evidence.contains("تشتت المقدار (أقصى-أدنى)=1.0"))
         assertTrue(finding.recommendation.contains("لا تُعدّل القيم تلقائيًا"))
         assertTrue(advice.readOnly)
     }
