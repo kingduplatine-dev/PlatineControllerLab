@@ -23,5 +23,10 @@ test('WebView bridge is restricted to the bundled HTTPS asset origin', () => {
 test('WebView cannot access file/content URLs and app does not request internet', () => {
   assert.match(activity, /settings\.allowFileAccess = false/);
   assert.match(activity, /settings\.allowContentAccess = false/);
+  assert.match(activity, /settings\.allowFileAccessFromFileURLs = false/);
+  assert.match(activity, /settings\.allowUniversalAccessFromFileURLs = false/);
+  assert.match(activity, /settings\.databaseEnabled = false/);
+  assert.match(activity, /settings\.setSupportMultipleWindows\(false\)/);
+  assert.match(activity, /settings\.safeBrowsingEnabled = true/);
   assert.doesNotMatch(manifest, /android\.permission\.INTERNET/);
 });
