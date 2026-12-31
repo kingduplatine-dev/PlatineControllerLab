@@ -414,7 +414,7 @@ test("real DS5 NVS unlock verification failure attempts to relock memory", async
 
 test("prepared center calibration modal stops when DS5 methods return protocol failure", async () => {
   const modalPath = process.env.UPSTREAM_CALIBRATION_MODAL ||
-    process.env.UPSTREAM_DS5_CONTROLLER?.replace(/controllers\\/ds5-controller\\.js$/, "modals/calib-center-modal.js");
+    process.env.UPSTREAM_DS5_CONTROLLER?.replace("controllers/ds5-controller.js", "modals/calib-center-modal.js");
   assert.ok(modalPath, "A prepared upstream calibration modal path is required");
   const source = await fs.promises.readFile(modalPath, "utf8");
   for (const method of ["_multiCalibSticksBegin", "_multiCalibSticksSample", "_multiCalibSticksEnd"]) {
