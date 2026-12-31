@@ -78,4 +78,19 @@ class HidFeatureTransferTest {
         HidFeatureTransfer.isSetReportSuccess(1, Int.MAX_VALUE)
     }
 
+    @Test
+    fun featureReportLookupRejectsIdsThatWouldAliasAfterByteMasking() {
+        val lengths = mapOf(0x81 to 63)
+        assertEquals(63, HidFeatureTransfer.findFeatureReportLength(0x81, lengths))
+        assertNull(HidFeatureTransfer.findFeatureReportLength(0x181, lengths))
+        assertNull(HidFeatureTransfer.findFeatureReportLength(-127, lengths))
+        assertNull(HidFeatureTransfer.findFeatureReportLength(0, lengths))
+    }
+
+    @Test
+    fun featureReportLookupRejectsInvalidDescriptorLengths() {
+        assertNull(HidFeatureTransfer.findFeatureReportLength(0x81, mapOf(0x81 to 0)))
+        assertNull(HidFeatureTransfer.findFeatureReportLength(0x81, mapOf(0x81 to 65535)))
+    }
+
 }
