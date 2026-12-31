@@ -423,5 +423,5 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
     assert.ok(match[1].includes("if (!result?.ok)"), `${method} must check the protocol result`);
     assert.ok(match[1].includes("throw result?.error"), `${method} must stop the generator on failure`);
   }
-  assert.match(source, /if \\(this\\.calibrationFailed\\) return/);
+  assert.ok(source.includes("if (this.calibrationFailed) return"), "next() must stop after calibration failure");
 });
