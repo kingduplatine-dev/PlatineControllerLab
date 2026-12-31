@@ -13,9 +13,16 @@ internal data class HidControlTransfer(
 )
 
 internal object HidFeatureTransfer {
+    private fun validateTransfer(reportId: Int, interfaceId: Int, reportLength: Int) {
+        require(reportId in 1..0xff) { "HID Feature Report ID must be in 1..255" }
+        require(interfaceId in 0..0xff) { "USB interface number must be in 0..255" }
+        // USB control-transfer wLength is 16-bit and includes the Report ID byte.
+        require(reportLength in 1..0xfffe) { "Feature report payload length must be in 1..65534" }
+    }
+
     fun buildGetReport(reportId: Int, interfaceId: Int, reportLength: Int): HidControlTransfer {
-        require(reportLength > 0)
-        val id = reportId and 0xff
+        validateTransfer(reportId, interfaceId, reportLength)
+        val id = reportId
         return HidControlTransfer(
             requestType = 0xA1,
             request = 0x01,
@@ -31,9 +38,9 @@ internal object HidFeatureTransfer {
         payload: ByteArray,
         reportLength: Int
     ): HidControlTransfer? {
-        require(reportLength > 0)
+        validateTransfer(reportId, interfaceId, reportLength)
         if (payload.size > reportLength) return null
-        val id = reportId and 0xff
+        val id = reportId
         val data = ByteArray(reportLength + 1)
         data[0] = id.toByte()
         payload.copyInto(data, destinationOffset = 1)
@@ -51,7 +58,7 @@ internal object HidFeatureTransfer {
      * representation; never treat a short transfer as success.
      */
     fun isSetReportSuccess(transferred: Int, reportLength: Int): Boolean {
-        require(reportLength > 0)
+        require(reportLength in 1..0xfffe) { "Feature report payload length must be in 1..65534" }
         return transferred == reportLength || transferred == reportLength + 1
     }
 
