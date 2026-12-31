@@ -123,6 +123,52 @@ class StickCalibrationOptimizationAdvisorTest {
         assertTrue(finding.recommendation.contains("لا تُعدّل القيم تلقائيًا"))
         assertTrue(advice.readOnly)
     }
+    @Test fun repeatedOffsetBecomesReviewCandidateOnlyWhenLatestStableCaptureConfirmsSameAxisAndDirection() {
+        val repeatability = StickCenterOffsetRepeatabilityAnalyzer.analyze(listOf(
+            CenterOffsetCapture(1, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(134, 127, 128, 127) })!!),
+            CenterOffsetCapture(2, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(135, 127, 128, 127) })!!),
+            CenterOffsetCapture(3, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(128, 127, 128, 127) })!!)
+        ))
+        val latest = AxisCalibrationEstimate(134.0, 6.5, 0.0, 134, 134)
+        val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
+        val current = StickCalibrationAdvice(
+            StickAdviceStatus.POSSIBLE_CENTER_OFFSET, 120,
+            latest, centered, centered, centered, 1.0, "latest stable capture"
+        )
+
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, center = current, centerRepeatability = repeatability
+        ).findings
+        val candidate = findings.single { it.code == "CENTER_CALIBRATION_REVIEW_CANDIDATE" }
+
+        assertEquals(listOf("LX"), candidate.axes)
+        assertEquals(StickOptimizationPriority.REVIEW, candidate.priority)
+        assertTrue(candidate.evidence.contains("الاختبار الثابت الأخير يؤكد الاتجاه نفسه"))
+        assertTrue(candidate.recommendation.contains("لا تنفذ تصحيحًا تلقائيًا"))
+        assertTrue(findings.none { it.priority == StickOptimizationPriority.ACTION })
+    }
+
+    @Test fun oppositeLatestDirectionDoesNotQualifyForCenterCalibrationReviewCandidate() {
+        val repeatability = StickCenterOffsetRepeatabilityAnalyzer.analyze(listOf(
+            CenterOffsetCapture(1, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(134, 127, 128, 127) })!!),
+            CenterOffsetCapture(2, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(135, 127, 128, 127) })!!),
+            CenterOffsetCapture(3, StickCalibrationAdvisor.analyze(List(120) { DualSenseStickSample(128, 127, 128, 127) })!!)
+        ))
+        val opposite = AxisCalibrationEstimate(121.0, -6.5, 0.0, 121, 121)
+        val centered = AxisCalibrationEstimate(127.0, -0.5, 0.0, 127, 127)
+        val current = StickCalibrationAdvice(
+            StickAdviceStatus.POSSIBLE_CENTER_OFFSET, 120,
+            opposite, centered, centered, centered, 1.0, "opposite direction"
+        )
+
+        val findings = StickCalibrationOptimizationAdvisor.analyze(
+            null, null, null, center = current, centerRepeatability = repeatability
+        ).findings
+
+        assertTrue(findings.none { it.code == "CENTER_CALIBRATION_REVIEW_CANDIDATE" })
+        assertTrue(findings.any { it.code == "REPEATED_STATIONARY_CENTER_OFFSET" })
+    }
+
     @Test fun incompleteSweepMeansRecaptureNotHardwareFailure() {
         val f = StickCalibrationOptimizationAdvisor.analyze(sweep(StickSweepStatus.INCOMPLETE_SWEEP), null, null).findings.single()
         assertEquals("INCOMPLETE_RANGE_CAPTURE", f.code)
