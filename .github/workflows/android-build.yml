@@ -68,6 +68,7 @@ jobs:
       - name: Run Virtual DualSense protocol and calibration tests
         env:
           UPSTREAM_DS5_CONTROLLER: ${{ runner.temp }}/dualshock-tools/js/controllers/ds5-controller.js
+          UPSTREAM_CALIBRATION_MODAL: ${{ runner.temp }}/dualshock-tools/js/modals/calib-center-modal.js
         run: node --test tests/virtual-dualsense.test.mjs
 
       - name: Run advisor UI label consistency test
