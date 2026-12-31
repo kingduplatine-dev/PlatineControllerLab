@@ -1174,7 +1174,8 @@ class AndroidHidBridge(
         val payload = runCatching { Base64.decode(payloadBase64, Base64.DEFAULT) }.getOrNull() ?: return false
         // Use the byte length decoded from this interface's actual HID report
         // descriptor. The report ID is carried separately in wValue.
-        val reportLength = featureReportLengths[reportId and 0xff] ?: return false
+        // Reject out-of-range IDs before lookup; masking would alias invalid IDs (e.g. 0x181) to valid ones.
+        val reportLength = HidFeatureTransfer.findFeatureReportLength(reportId, featureReportLengths) ?: return false
         if (payload.size > reportLength) {
             lastFeatureWrite = "SET_REPORT id=0x${reportId.toString(16)} rejected: payload=${payload.size}, descriptorLength=$reportLength; $selectedInterfaceInfo"
             return false
