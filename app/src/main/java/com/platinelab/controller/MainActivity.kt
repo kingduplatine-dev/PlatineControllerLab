@@ -160,9 +160,38 @@ class MainActivity : Activity() {
                 if (panel) { panel.remove(); return; }
                 panel = document.createElement('section');
                 panel.id = 'platine-stick-diagnostic-panel';
-                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><button id="platine-stick-save-baseline">حفظ خط الأساس قبل المعايرة</button><button id="platine-stick-compare-baseline">مقارنة مع خط الأساس</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): أول ثانية اترك العصوين دون لمس، ثم 3 ثوانٍ دوائر كاملة ببطء، وآخر 4 ثوانٍ دوائر أسرع بسلاسة دون نفض مفاجئ.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><button id="platine-stick-motion-save">حفظ خط أساس الحركة قبل المعايرة</button><button id="platine-stick-motion-replace">استبدال خط الأساس المحفوظ</button><button id="platine-stick-motion-compare">مقارنة الحركة بعد المعايرة</button><div style="margin-top:6px">الترتيب الصحيح: احفظ خط الأساس، نفّذ المعايرة، ثم أعد اختبار الحركة كاملًا قبل المقارنة. لا تكفي إعادة فتح اللوحة.</div><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
+                panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><button id="platine-stick-repeatability">تحليل تكرار الانحراف</button><button id="platine-stick-save-baseline">حفظ خط الأساس قبل المعايرة</button><button id="platine-stick-compare-baseline">مقارنة مع خط الأساس</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): أول ثانية اترك العصوين دون لمس، ثم 3 ثوانٍ دوائر كاملة ببطء، وآخر 4 ثوانٍ دوائر أسرع بسلاسة دون نفض مفاجئ.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><button id="platine-stick-motion-save">حفظ خط أساس الحركة قبل المعايرة</button><button id="platine-stick-motion-replace">استبدال خط الأساس المحفوظ</button><button id="platine-stick-motion-compare">مقارنة الحركة بعد المعايرة</button><div style="margin-top:6px">الترتيب الصحيح: احفظ خط الأساس، نفّذ المعايرة، ثم أعد اختبار الحركة كاملًا قبل المقارنة. لا تكفي إعادة فتح اللوحة.</div><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
                 document.body.appendChild(panel);
                 panel.querySelector('#platine-stick-close').onclick = () => panel.remove();
+
+                panel.querySelector('#platine-stick-repeatability').onclick = function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  try {
+                    const data = JSON.parse(window.AndroidHidBridge.getStickCenterRepeatability());
+                    if (!data.success) { result.textContent = data.message; return; }
+                    const labels = {
+                      INSUFFICIENT_CAPTURES: 'بيانات غير كافية',
+                      NO_REPEATED_OFFSET: 'لا يوجد انحراف متكرر',
+                      ISOLATED_OFFSET: 'انحراف ظهر مرة واحدة',
+                      DIRECTION_INCONSISTENT: 'اتجاه الانحراف غير ثابت',
+                      REPEATED_OFFSET: 'انحراف متكرر في نفس الاتجاه'
+                    };
+                    result.textContent = 'تحليل التكرار — عدد الاختبارات المستقلة: ' + data.captureCount;
+                    for (const axis of ['LX','LY','RX','RY']) {
+                      const a = data.axes[axis];
+                      if (!a) continue;
+                      result.textContent += '\\n' + axis + ': ' + (labels[a.status] || a.status) +
+                        ' — اختبارات صالحة: ' + a.validCaptureCount +
+                        ' — مرات الانحراف: ' + a.affectedCaptureCount;
+                      if (Number.isFinite(a.medianAbsoluteOffset))
+                        result.textContent += ' — وسيط مقدار الانحراف: ' + a.medianAbsoluteOffset.toFixed(2);
+                    }
+                    result.textContent += '\\n' + data.explanation +
+                      '\\nهذه قراءة فقط؛ لا تغيّر إعدادات اليد ولا تبدأ المعايرة تلقائياً.';
+                  } catch (error) {
+                    result.textContent = 'تعذر تحليل التكرار: ' + error.message;
+                  }
+                };
 
                 panel.querySelector('#platine-stick-save-baseline').onclick = function () {
                   const result = panel.querySelector('#platine-stick-result');
