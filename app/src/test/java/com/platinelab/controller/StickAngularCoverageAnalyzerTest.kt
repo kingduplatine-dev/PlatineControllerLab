@@ -55,4 +55,30 @@ class StickAngularCoverageAnalyzerTest {
         assertEquals(StickAngularCoverageStatus.FULL_ANGULAR_COVERAGE, result!!.left.status)
         assertEquals(StickAngularCoverageStatus.CENTER_ONLY, result.right.status)
     }
+
+    @Test fun requiresTwoSamplesInEachSectorForCoverage() {
+        val moving = ring(sectors = 16, repeats = 1)
+        val data = moving + List(44) { DualSenseStickSample(128, 127, 128, 127) }
+        val result = StickAngularCoverageAnalyzer.analyze(data)
+        assertNotNull(result)
+        assertEquals(StickAngularCoverageStatus.INCOMPLETE_ANGULAR_COVERAGE, result!!.left.status)
+        assertEquals(0, result.left.coveredSectorCount)
+    }
+
+    @Test fun distinguishesTwelveCoveredSectorsFromEleven() {
+        val twelveSectors = ring(sectors = 12, repeats = 2) +
+            List(36) { DualSenseStickSample(128, 127, 128, 127) }
+        val elevenSectors = ring(sectors = 11, repeats = 2) +
+            List(38) { DualSenseStickSample(128, 127, 128, 127) }
+
+        val twelveResult = StickAngularCoverageAnalyzer.analyze(twelveSectors)
+        val elevenResult = StickAngularCoverageAnalyzer.analyze(elevenSectors)
+
+        assertNotNull(twelveResult)
+        assertNotNull(elevenResult)
+        assertEquals(StickAngularCoverageStatus.ANGULAR_GAPS, twelveResult!!.left.status)
+        assertEquals(12, twelveResult.left.coveredSectorCount)
+        assertEquals(StickAngularCoverageStatus.INCOMPLETE_ANGULAR_COVERAGE, elevenResult!!.left.status)
+        assertEquals(11, elevenResult.left.coveredSectorCount)
+    }
 }
