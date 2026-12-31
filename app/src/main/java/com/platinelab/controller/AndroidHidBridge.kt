@@ -1029,6 +1029,34 @@ class AndroidHidBridge(
             }.getOrNull()
         }
     }
+    /** Returns read-only repeatability evidence from up to five independent stationary captures. */
+    @JavascriptInterface
+    fun getStickCenterRepeatability(): String {
+        val key = controllerBaselineKey()
+            ?: return JSONObject().put("success", false)
+                .put("message", "تعذر تحديد هوية اليد بأمان؛ لا يمكن قراءة سجل هذه اليد.").toString()
+        val captures = loadCenterOffsetCaptures(key)
+        val advice = StickCenterOffsetRepeatabilityAnalyzer.analyze(captures)
+        return JSONObject().apply {
+            put("success", true)
+            put("captureCount", advice.captureCount)
+            put("explanation", advice.explanation)
+            put("axes", JSONObject().apply {
+                advice.axes.forEach { (name, axis) ->
+                    put(name, JSONObject().apply {
+                        put("status", axis.status.name)
+                        put("validCaptureCount", axis.validCaptureCount)
+                        put("affectedCaptureCount", axis.affectedCaptureCount)
+                        put("positiveOffsetCount", axis.positiveOffsetCount)
+                        put("negativeOffsetCount", axis.negativeOffsetCount)
+                        if (axis.medianAbsoluteOffset != null) put("medianAbsoluteOffset", axis.medianAbsoluteOffset)
+                        if (axis.absoluteOffsetRange != null) put("absoluteOffsetRange", axis.absoluteOffsetRange)
+                    })
+                }
+            })
+        }.toString()
+    }
+
     private fun recordSessionDriftCapture(startedAt: Long, advice: StickSessionDriftAdvice) {
         val hasValidAxis = advice.axes.values.any {
             it.status == SessionDriftStatus.NO_SESSION_SHIFT ||
