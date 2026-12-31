@@ -93,4 +93,19 @@ class HidFeatureTransferTest {
         assertNull(HidFeatureTransfer.findFeatureReportLength(0x81, mapOf(0x81 to 65535)))
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun getReportRejectsReportIdAboveOneByteRange() {
+        HidFeatureTransfer.buildGetReport(0x181, 0, 63)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun setReportRejectsNegativeInterfaceNumber() {
+        HidFeatureTransfer.buildSetReport(0x81, -1, byteArrayOf(1), 1)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun getReportRejectsNegativePayloadLength() {
+        HidFeatureTransfer.buildGetReport(0x81, 0, -1)
+    }
+
 }
