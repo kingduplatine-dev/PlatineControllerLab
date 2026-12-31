@@ -422,7 +422,7 @@ if "import htmlmin from 'gulp-htmlmin';" in gulp:
 gulp_path.write_text(gulp, encoding="utf-8")
 PYDEPS
 (cd "$WORK_DIR" && npm install --package-lock-only --ignore-scripts)
-node - "$WORK_DIR/package-lock.json" <<'PYLOCK'
+python3 - "$WORK_DIR/package-lock.json" <<'PYLOCK'
 import json
 import sys
 from pathlib import Path
