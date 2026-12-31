@@ -53,4 +53,29 @@ class HidFeatureTransferTest {
         assertEquals(false, HidFeatureTransfer.isSetReportSuccess(-1, 63))
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun getReportRejectsZeroReportId() {
+        HidFeatureTransfer.buildGetReport(0, 0, 63)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun setReportRejectsReportIdOutsideOneByteRange() {
+        HidFeatureTransfer.buildSetReport(256, 0, byteArrayOf(1), 1)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun getReportRejectsInterfaceNumberOutsideOneByteRange() {
+        HidFeatureTransfer.buildGetReport(1, 256, 63)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun getReportRejectsControlTransferLengthOverflow() {
+        HidFeatureTransfer.buildGetReport(1, 0, 65535)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun setReportSuccessRejectsLengthOverflow() {
+        HidFeatureTransfer.isSetReportSuccess(1, Int.MAX_VALUE)
+    }
+
 }
