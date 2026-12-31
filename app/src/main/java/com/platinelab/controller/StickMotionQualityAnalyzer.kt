@@ -176,6 +176,21 @@ object StickMotionQualityAnalyzer {
         samples: List<DualSenseStickSample>,
         values: List<Int>
     ): AxisMovementDynamics {
+        val positiveIntervalsNanos = samples.zipWithNext { first, second ->
+            if (first.capturedAtNanos > 0L && second.capturedAtNanos > first.capturedAtNanos) {
+                (second.capturedAtNanos - first.capturedAtNanos).toDouble()
+            } else {
+                null
+            }
+        }.filterNotNull()
+        if (positiveIntervalsNanos.isEmpty()) return AxisMovementDynamics(
+            0.0, 0.0, 1.0, 0, 0, 0, MovementBand.INSUFFICIENT_TIMING
+        )
+        // Do not infer movement speed across unusually long host-side gaps:
+        // the stick may have moved at any point during the missing interval.
+        val typicalIntervalNanos = median(positiveIntervalsNanos.sorted())
+        val maximumTrustedIntervalNanos = typicalIntervalNanos * 2.5
+
         val rates = mutableListOf<Double>()
         var stationary = 0
         var reversals = 0
@@ -185,8 +200,10 @@ object StickMotionQualityAnalyzer {
             val first = samples[i]
             val second = samples[i + 1]
             if (first.capturedAtNanos <= 0L || second.capturedAtNanos <= first.capturedAtNanos) continue
+            val intervalNanos = (second.capturedAtNanos - first.capturedAtNanos).toDouble()
+            if (intervalNanos > maximumTrustedIntervalNanos) continue
             val delta = values[i + 1] - values[i]
-            val seconds = (second.capturedAtNanos - first.capturedAtNanos) / 1_000_000_000.0
+            val seconds = intervalNanos / 1_000_000_000.0
             if (seconds <= 0.0) continue
             val rate = abs(delta) / seconds
             rates.add(rate)
