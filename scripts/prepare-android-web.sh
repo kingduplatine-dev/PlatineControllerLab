@@ -400,26 +400,42 @@ path.write_text(html.replace(css_needle, css_replacement, 1), encoding="utf-8")
 PY
 
 (cd "$WORK_DIR" && npm ci)
-# Remove unused upstream build plugins that introduce avoidable vulnerable trees.
-# The build uses html-minifier-terser directly; gulp-htmlmin, gulp-svgmin and
-# rollup-stream are not imported or called by the pinned gulpfile.
+# Remove unused or vulnerable upstream build tooling and pin patched compatible releases.
+# Production JavaScript/CSS are minified by Rollup/Terser and clean-css; HTML minification
+# is intentionally omitted because html-minifier-terser has unresolved security advisories.
 python3 - "$WORK_DIR/package.json" "$WORK_DIR/gulpfile.js" <<'PYDEPS'
 import json
 import sys
 from pathlib import Path
 package_path, gulp_path = map(Path, sys.argv[1:])
 package = json.loads(package_path.read_text(encoding="utf-8"))
-removed = ("gulp-htmlmin", "gulp-svgmin", "rollup-stream")
+removed = ("gulp-htmlmin", "gulp-svgmin", "rollup-stream", "html-minifier-terser", "gulp-sourcemaps")
 for name in removed:
     package.get("devDependencies", {}).pop(name, None)
-package_path.write_text(json.dumps(package, indent=4) + "\n", encoding="utf-8")
+package.setdefault("devDependencies", {})["@rollup/plugin-terser"] = "^1.1.0"
+package["devDependencies"]["glob"] = "^15.0.14"
+package_path.write_text(json.dumps(package, indent=4) + "\\n", encoding="utf-8")
 gulp = gulp_path.read_text(encoding="utf-8")
-gulp = "\n".join(line for line in gulp.splitlines() if "import htmlmin from 'gulp-htmlmin';" not in line) + "\n"
+gulp = "\\n".join(line for line in gulp.splitlines() if
+    "import htmlmin from 'gulp-htmlmin';" not in line and
+    "import sourcemaps from 'gulp-sourcemaps';" not in line) + "\\n"
+gulp = gulp.replace("    .pipe(gulpif(!isProduction, sourcemaps.init()))\\n", "")
+gulp = gulp.replace("    stream = stream.pipe(sourcemaps.write());\\n", "")
+html_start = "  if (isProduction) {\\n    // Use htmlmin to minify the content"
+html_end = "\\n  // Write the processed HTML file"
+if html_start in gulp:
+    block_start = gulp.index(html_start)
+    block_end = gulp.index(html_end, block_start)
+    gulp = gulp[:block_start] + "  // HTML whitespace is preserved; JavaScript and CSS are minified separately.\\n" + gulp[block_end:]
+for forbidden in ("htmlmin from 'gulp-htmlmin'", "sourcemaps from 'gulp-sourcemaps'", "sourcemaps.init()", "sourcemaps.write()", "html-minifier-terser"):
+    if forbidden in gulp:
+        raise SystemExit("Removed build dependency is still referenced: " + forbidden)
 if any(name in package.get("devDependencies", {}) for name in removed):
-    raise SystemExit("An unused vulnerable build dependency remains in package.json")
-if "import htmlmin from 'gulp-htmlmin';" in gulp:
-    raise SystemExit("Unused gulp-htmlmin import remains in gulpfile.js")
+    raise SystemExit("A removed build dependency remains in package.json")
+if package["devDependencies"]["glob"] != "^15.0.14" or package["devDependencies"]["@rollup/plugin-terser"] != "^1.1.0":
+    raise SystemExit("Patched build dependency versions were not applied")
 gulp_path.write_text(gulp, encoding="utf-8")
+print("Removed unused/vulnerable HTML minifier and sourcemap tooling; updated glob and Rollup Terser.")
 PYDEPS
 (cd "$WORK_DIR" && npm install --package-lock-only --ignore-scripts)
 python3 - "$WORK_DIR/package-lock.json" <<'PYLOCK'
@@ -428,7 +444,7 @@ import sys
 from pathlib import Path
 lock = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 packages = lock.get("packages", {})
-removed = ("node_modules/gulp-htmlmin", "node_modules/gulp-svgmin", "node_modules/rollup-stream", "node_modules/html-minifier")
+removed = ("node_modules/gulp-htmlmin", "node_modules/gulp-svgmin", "node_modules/rollup-stream", "node_modules/html-minifier-terser", "node_modules/gulp-sourcemaps", "node_modules/html-minifier")
 present = [name for name in removed if name in packages]
 if present:
     raise SystemExit("Unused vulnerable build dependency trees remain in lockfile: " + ", ".join(present))
