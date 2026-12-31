@@ -396,7 +396,8 @@ class MainActivity : Activity() {
                             ' وحدة/ث | المئين 95: ' + Number(q.p95UnitsPerSecond).toFixed(1) +
                             ' | نسبة الثبات: ' + (Number(q.stationaryRatio) * 100).toFixed(1) + '%' +
                             ' | انعكاسات الاتجاه: ' + q.directionReversalCount +
-                            ' | تغيرات مفاجئة: ' + q.abruptChangeCount;
+                            ' | تغيرات مفاجئة: ' + q.abruptChangeCount +
+                            ' | فواصل موثوقة: ' + q.validIntervalCount;
                         }
                         if (protocol.phases) {
                           const phaseTitles = {
@@ -413,7 +414,8 @@ class MainActivity : Activity() {
                               if (q) result.textContent += '\\n' + axis + ' ' + bandLabels[q.band] +
                                 ' — وسيط ' + Number(q.medianUnitsPerSecond).toFixed(1) +
                                 ' وحدة/ث، قفزات ' + q.abruptChangeCount +
-                                '، انعكاسات ' + q.directionReversalCount;
+                                '، انعكاسات ' + q.directionReversalCount +
+                                '، فواصل موثوقة ' + q.validIntervalCount;
                             }
                           }
                         }
