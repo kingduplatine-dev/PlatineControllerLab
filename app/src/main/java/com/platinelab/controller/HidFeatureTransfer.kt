@@ -13,6 +13,11 @@ internal data class HidControlTransfer(
 )
 
 internal object HidFeatureTransfer {
+    fun findFeatureReportLength(reportId: Int, lengths: Map<Int, Int>): Int? {
+        if (reportId !in 1..0xff) return null
+        return lengths[reportId]?.takeIf { it in 1..0xfffe }
+    }
+
     private fun validateTransfer(reportId: Int, interfaceId: Int, reportLength: Int) {
         require(reportId in 1..0xff) { "HID Feature Report ID must be in 1..255" }
         require(interfaceId in 0..0xff) { "USB interface number must be in 0..255" }
