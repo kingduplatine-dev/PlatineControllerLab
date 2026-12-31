@@ -53,6 +53,10 @@ object StickMotionQualityAnalyzer {
     const val MIN_SAMPLES = 60
     private const val MIN_PHASE_INTERVALS = 10
     private const val MIN_MOVEMENT_INTERVALS = 30
+    // Even a uniform stream of very delayed host reports cannot establish
+    // trustworthy movement timing; do not let the relative cadence estimate
+    // normalize intervals longer than this absolute USB-side ceiling.
+    private const val MAX_TRUSTED_MOVEMENT_INTERVAL_NANOS = 250_000_000.0
     private const val MIN_SPIKES_FOR_WARNING = 3
     private const val MIN_SPIKE_RATIO = 0.02
     private const val ABSOLUTE_SPIKE_FLOOR = 8.0
@@ -201,7 +205,10 @@ object StickMotionQualityAnalyzer {
         // contains many long host-side gaps mixed with normal report cadence.
         val lowerQuartileIndex = ((sortedIntervalsNanos.size - 1) * 0.25).toInt()
         val typicalIntervalNanos = sortedIntervalsNanos[lowerQuartileIndex]
-        val maximumTrustedIntervalNanos = typicalIntervalNanos * 2.5
+        val maximumTrustedIntervalNanos = minOf(
+            typicalIntervalNanos * 2.5,
+            MAX_TRUSTED_MOVEMENT_INTERVAL_NANOS
+        )
 
         val rates = mutableListOf<Double>()
         var stationary = 0
