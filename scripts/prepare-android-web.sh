@@ -190,6 +190,20 @@ new_helpers = """  async _multiCalibSticksBegin() {
 if source.count(old_helpers) != 1:
     raise SystemExit("Could not find unique center calibration helper methods")
 source = source.replace(old_helpers, new_helpers, 1)
+
+# Center calibration is not considered complete until the controller's NVS
+# unlock/lock commit cycle succeeds. Never show the success screen otherwise.
+old_finish = """    await this._multiCalibSticksEnd();
+    await this._hideSpinner();"""
+new_finish = """    await this._multiCalibSticksEnd();
+    const saveResult = await this.controller.flash();
+    if (!saveResult?.success) {
+      throw new Error("Stick center calibration was acknowledged, but persistent save was not confirmed");
+    }
+    await this._hideSpinner();"""
+if source.count(old_finish) != 1:
+    raise SystemExit("Could not find unique final center-calibration save point")
+source = source.replace(old_finish, new_finish, 1)
 path.write_text(source, encoding="utf-8")
 PYMODAL
 
