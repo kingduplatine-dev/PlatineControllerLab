@@ -57,6 +57,15 @@ class HidReportDescriptorParserTest {
     }
 
     @Test
+    fun rejectsReportIdsOutsideTheOneByteHidRange() {
+        val descriptor = item(0x87, 0x00, 0x01, 0x00, 0x00) + // Four-byte Report ID = 256
+            item(0x75, 8) + item(0x95, 2) + item(0xB1, 0x02) +
+            item(0x85, 5) + item(0xB1, 0x02)
+
+        assertEquals(mapOf(5 to 2), HidReportDescriptorParser.parseFeatureReportLengths(descriptor.toByteArray()))
+    }
+
+    @Test
     fun malformedTrailingItemsDoNotCrashOrInventReports() {
         val descriptor = item(0x85, 4) + item(0x75, 8) + item(0x95, 2) +
             item(0xB1, 0x02) + listOf(0x75.toByte(), 0x08.toByte(), 0x95.toByte())
