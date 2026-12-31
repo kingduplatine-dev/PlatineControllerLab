@@ -41,7 +41,8 @@ internal object HidReportDescriptorParser {
             if (itemType == 1) {
                 when (itemTag) {
                     7 -> reportSize = value
-                    8 -> reportId = value
+                    // HID Report IDs are one byte; zero is reserved for unnumbered reports.
+                    8 -> reportId = if (value in 1..0xff) value else -1
                     9 -> reportCount = value
                     10 -> stack.addLast(Globals(reportSize, reportCount, reportId))
                     11 -> if (stack.isNotEmpty()) {
@@ -51,7 +52,7 @@ internal object HidReportDescriptorParser {
                         reportId = previous.reportId
                     }
                 }
-            } else if (itemType == 0 && itemTag == 11 && reportSize > 0 && reportCount > 0) {
+            } else if (itemType == 0 && itemTag == 11 && reportId in 0..0xff && reportSize > 0 && reportCount > 0) {
                 val bits = reportSize.toLong() * reportCount.toLong()
                 if (bits <= 65536L) {
                     bitsById[reportId] = (bitsById[reportId] ?: 0L) + bits
