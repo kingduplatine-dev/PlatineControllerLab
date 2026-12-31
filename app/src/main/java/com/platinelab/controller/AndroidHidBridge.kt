@@ -231,7 +231,7 @@ class AndroidHidBridge(
     fun receiveFeatureReport(reportId: Int): String {
         val conn = connection ?: return ""
         val intf = activeInterface ?: return ""
-        val reportLength = featureReportLengths[reportId and 0xff]
+        val reportLength = featureReportLengths[reportId]
             ?: run {
                 lastFeatureRead = "GET_REPORT id=0x${reportId.toString(16)} rejected: report ID absent from HID descriptor; $selectedInterfaceInfo"
                 return ""
