@@ -424,4 +424,6 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
     assert.ok(match[1].includes("throw result?.error"), `${method} must stop the generator on failure`);
   }
   assert.ok(source.includes("if (this.calibrationFailed) return"), "next() must stop after calibration failure");
+  assert.ok(source.includes("const saveResult = await this.controller.flash();"), "center calibration must commit controller NVS before success");
+  assert.ok(source.includes("if (!saveResult?.success)"), "failed persistent save must stop calibration completion");
 });
