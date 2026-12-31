@@ -30,6 +30,7 @@ export class VirtualDualSense {
     this.persisted = this.snapshot();
     this.lastResponse = new Map();
     this.commandLog = [];
+    this.nvsStatusOverrides = [];
   }
 
   snapshot() {
@@ -87,7 +88,9 @@ export class VirtualDualSense {
       return true;
     }
     if (command === 3 && subcommand === 3) {
-      const status = this.nvsLocked ? 0x03030201 : 0x03030200;
+      const status = this.nvsStatusOverrides.length
+        ? this.nvsStatusOverrides.shift()
+        : (this.nvsLocked ? 0x03030201 : 0x03030200);
       this.queue(0x81, [0x81, ...u32be(status)]);
       return true;
     }
@@ -369,4 +372,41 @@ test("original DS5Controller class runs calibration and NVS save against Virtual
   assert.deepEqual(await controller.getInMemoryModuleData(), values);
   assert.equal(virtual.sticks.left.centerX, 128);
   assert.equal(virtual.sticks.left.centerY, 128);
+});
+
+
+test("real DS5 NVS unlock verification failure attempts to relock memory", async () => {
+  const modulePath = process.env.UPSTREAM_DS5_CONTROLLER;
+  assert.ok(modulePath, "UPSTREAM_DS5_CONTROLLER must point to the prepared upstream source");
+  globalThis.window ??= {};
+  const { pathToFileURL } = await import("node:url");
+  const controllerUrl = pathToFileURL(modulePath);
+  globalThis.$ ??= { ajax: () => undefined };
+  const { initAnalyticsApi } = await import(new URL("../utils.js", controllerUrl));
+  initAnalyticsApi({ gj: "virtual-test", gu: "virtual-test" });
+  const { default: DS5Controller } = await import(controllerUrl.href);
+  const virtual = new VirtualDualSense();
+  const device = {
+    collections: [{ featureReports: [{ reportId: 0x80, items: [{ reportCount: 63 }] }] }],
+    sendFeatureReport: async (reportId, data) => virtual.sendFeatureReport(reportId, data),
+    receiveFeatureReport: async reportId => new DataView(Uint8Array.from(virtual.receiveFeatureReport(reportId)).buffer),
+    get opened() { return virtual.connected; },
+    close: async () => virtual.disconnect()
+  };
+  const controller = new DS5Controller(device);
+
+  // Simulate a controller that acknowledges unlock but reports "locked" when queried.
+  // The second response is the verification after the recovery lock command.
+  virtual.nvsStatusOverrides = [0x03030201, 0x03030201];
+  await assert.rejects(
+    () => controller.nvsUnlock(),
+    /NVS was locked again after the failed verification/
+  );
+  assert.equal(virtual.nvsLocked, true);
+  assert.equal((await controller.queryNvStatus()).status, "locked");
+  assert.equal(
+    virtual.commandLog.filter(entry => entry.reportId === 0x80 && entry.payload[0] === 3 && entry.payload[1] === 1).length,
+    1,
+    "a recovery lock command must be sent after unlock verification fails"
+  );
 });
