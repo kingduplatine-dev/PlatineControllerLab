@@ -58,4 +58,23 @@ class StickSweepRangeAnalyzerTest {
         assertEquals(100, result.rightY.max)
         assertEquals(255, result.leftY.max)
     }
+
+    @Test fun acceptsTheMinimumDirectionalReachBoundary() {
+        val result = StickSweepRangeAnalyzer.analyze(
+            sweep(xMin = 63, xMax = 192, yMin = 63, yMax = 192)
+        )
+        assertNotNull(result)
+        assertEquals(StickSweepStatus.BALANCED_SWEEP, result!!.status)
+        assertTrue(result.leftX.negativeReach >= StickSweepRangeAnalyzer.MIN_DIRECTIONAL_REACH)
+        assertTrue(result.leftX.positiveReach >= StickSweepRangeAnalyzer.MIN_DIRECTIONAL_REACH)
+    }
+
+    @Test fun rejectsOneRawUnitBelowMinimumDirectionalReach() {
+        val result = StickSweepRangeAnalyzer.analyze(
+            sweep(xMin = 64, xMax = 192, yMin = 63, yMax = 192)
+        )
+        assertNotNull(result)
+        assertEquals(StickSweepStatus.INCOMPLETE_SWEEP, result!!.status)
+        assertTrue(result.leftX.negativeReach < StickSweepRangeAnalyzer.MIN_DIRECTIONAL_REACH)
+    }
 }
