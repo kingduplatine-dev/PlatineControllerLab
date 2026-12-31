@@ -52,6 +52,7 @@ data class StickMotionQualityAdvice(
 object StickMotionQualityAnalyzer {
     const val MIN_SAMPLES = 60
     private const val MIN_PHASE_INTERVALS = 10
+    private const val MIN_MOVEMENT_INTERVALS = 30
     private const val MIN_SPIKES_FOR_WARNING = 3
     private const val MIN_SPIKE_RATIO = 0.02
     private const val ABSOLUTE_SPIKE_FLOOR = 8.0
@@ -128,7 +129,14 @@ object StickMotionQualityAnalyzer {
             "RX" to samples.map { it.rightX },
             "RY" to samples.map { it.rightY }
         )
-        val axes = axisValues.mapValues { (_, values) -> analyzeMovementAxis(samples, values) }
+        val axes = axisValues.mapValues { (_, values) ->
+            val quality = analyzeMovementAxis(samples, values)
+            if (quality.validIntervalCount < MIN_MOVEMENT_INTERVALS) {
+                quality.copy(band = MovementBand.INSUFFICIENT_TIMING)
+            } else {
+                quality
+            }
+        }
         val timedCount = samples.zipWithNext().count { (a, b) ->
             a.capturedAtNanos > 0L && b.capturedAtNanos > a.capturedAtNanos
         }
@@ -188,7 +196,11 @@ object StickMotionQualityAnalyzer {
         )
         // Do not infer movement speed across unusually long host-side gaps:
         // the stick may have moved at any point during the missing interval.
-        val typicalIntervalNanos = median(positiveIntervalsNanos.sorted())
+        val sortedIntervalsNanos = positiveIntervalsNanos.sorted()
+        // The lower quartile is less sensitive than the median when a capture
+        // contains many long host-side gaps mixed with normal report cadence.
+        val lowerQuartileIndex = ((sortedIntervalsNanos.size - 1) * 0.25).toInt()
+        val typicalIntervalNanos = sortedIntervalsNanos[lowerQuartileIndex]
         val maximumTrustedIntervalNanos = typicalIntervalNanos * 2.5
 
         val rates = mutableListOf<Double>()
