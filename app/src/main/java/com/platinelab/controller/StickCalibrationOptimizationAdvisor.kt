@@ -57,6 +57,38 @@ object StickCalibrationOptimizationAdvisor {
                     "تكرر انحراف المركز في الاتجاه نفسه عبر اختبارات ثبات مستقلة. أعد التحقق ثم راجع المعايرة المدعومة؛ هذا مؤشر مراجعة وليس إثباتًا لعطل، ولا تُعدّل القيم تلقائيًا."
                 )
             }
+            // A repeated historical offset is only a calibration-review candidate
+            // when the latest independent stationary capture is also trustworthy
+            // and confirms the same axis and direction. This remains read-only.
+            val currentAxisEstimates = center?.let {
+                mapOf("LX" to it.leftX, "LY" to it.leftY, "RX" to it.rightX, "RY" to it.rightY)
+            }.orEmpty()
+            val candidateAxes = repeated.filter { (axis, evidence) ->
+                val estimate = currentAxisEstimates[axis] ?: return@filter false
+                val currentCaptureIsTrustworthy =
+                    center != null &&
+                    center.sampleCount >= StickCalibrationAdvice.MIN_SAMPLES &&
+                    center.confidence.isFinite() &&
+                    center.confidence >= StickCalibrationAdvice.MIN_CORRECTION_CONFIDENCE &&
+                    estimate.isTrustworthyStationaryCaptureAxis() &&
+                    abs(estimate.offsetFromNominal) >= StickCalibrationAdvice.CENTER_OFFSET_THRESHOLD
+                val sameDirection =
+                    (evidence.positiveOffsetCount >= 2 && estimate.offsetFromNominal > 0.0) ||
+                    (evidence.negativeOffsetCount >= 2 && estimate.offsetFromNominal < 0.0)
+                currentCaptureIsTrustworthy && sameDirection
+            }
+            if (candidateAxes.isNotEmpty()) {
+                findings += StickOptimizationFinding(
+                    "CENTER_CALIBRATION_REVIEW_CANDIDATE",
+                    StickOptimizationPriority.REVIEW,
+                    candidateAxes.keys.sorted(),
+                    candidateAxes.toSortedMap().map { (axis, evidence) ->
+                        val estimate = currentAxisEstimates.getValue(axis)
+                        "\$axis: تكرر الانحراف في ${evidence.affectedCaptureCount}/${evidence.validCaptureCount} اختبارات مستقلة، والاختبار الثابت الأخير يؤكد الاتجاه نفسه بانحراف=${estimate.offsetFromNominal}"
+                    }.joinToString(" | "),
+                    "توافقت الاختبارات المستقلة مع قراءة ثبات حديثة موثوقة على المحور والاتجاه نفسيهما. هذه أهلية لمراجعة المعايرة المدعومة فقط؛ لا تنفذ تصحيحًا تلقائيًا، وتحقق من بروتوكول الحفظ وإعادة القراءة بعد إعادة الاتصال قبل اعتماد أي تغيير."
+                )
+            }
             if (isolated.isNotEmpty()) findings += StickOptimizationFinding(
                 "ISOLATED_STATIONARY_CENTER_OFFSET", StickOptimizationPriority.INFO, isolated.keys.sorted(),
                 isolated.keys.sorted().joinToString(),
