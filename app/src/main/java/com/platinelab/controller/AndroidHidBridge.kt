@@ -1201,9 +1201,7 @@ class AndroidHidBridge(
         val conn = connection ?: return false
         val endpoint = outputEndpoint ?: return false
         val payload = runCatching { Base64.decode(payloadBase64, Base64.DEFAULT) }.getOrNull() ?: return false
-        val packet = ByteArray(payload.size + 1)
-        packet[0] = reportId.toByte()
-        System.arraycopy(payload, 0, packet, 1, payload.size)
+        val packet = HidOutputTransfer.buildPacket(reportId, payload) ?: return false
         return synchronized(usbIoLock) {
             if (connection !== conn || outputEndpoint !== endpoint) return@synchronized false
             conn.bulkTransfer(endpoint, packet, packet.size, 1000) == packet.size
