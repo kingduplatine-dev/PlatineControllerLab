@@ -420,8 +420,8 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
   for (const method of ["_multiCalibSticksBegin", "_multiCalibSticksSample", "_multiCalibSticksEnd"]) {
     const match = source.match(new RegExp(`async ${method}\\(\\) \\{([\\s\\S]*?)\\n  \\}`));
     assert.ok(match, `prepared modal must contain ${method}`);
-    assert.match(match[1], /if\\s*\\(!result\\?\\.ok\\)/, `${method} must check the protocol result`);
-    assert.match(match[1], /throw result\\?\\.error/, `${method} must stop the generator on failure`);
+    assert.ok(match[1].includes("if (!result?.ok)"), `${method} must check the protocol result`);
+    assert.ok(match[1].includes("throw result?.error"), `${method} must stop the generator on failure`);
   }
   assert.match(source, /if \\(this\\.calibrationFailed\\) return/);
 });
