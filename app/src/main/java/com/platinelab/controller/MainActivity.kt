@@ -574,6 +574,7 @@ class MainActivity : Activity() {
                             CENTER_OFFSET: 'احتمال انحراف مركز العصا',
                             CENTER_CAPTURE_NOT_TRUSTWORTHY: 'اختبار المركز غير موثوق',
                             REPEATED_STATIONARY_CENTER_OFFSET: 'انحراف مركز متكرر أثناء الثبات',
+                            CENTER_CALIBRATION_REVIEW_CANDIDATE: 'مرشح لمراجعة معايرة مركز العصا بعد تأكيد الاختبارات',
                             ISOLATED_STATIONARY_CENTER_OFFSET: 'انحراف مركز ظهر مرة واحدة',
                             DIRECTION_INCONSISTENT_STATIONARY_CENTER_OFFSET: 'اتجاه انحراف المركز غير ثابت',
                             POSSIBLE_TRANSIENT_CENTER_OFFSET: 'احتمال انحراف مؤقت للمركز',
