@@ -414,19 +414,19 @@ for name in removed:
     package.get("devDependencies", {}).pop(name, None)
 package.setdefault("devDependencies", {})["@rollup/plugin-terser"] = "^1.1.0"
 package["devDependencies"]["glob"] = "^15.0.14"
-package_path.write_text(json.dumps(package, indent=4) + "\\n", encoding="utf-8")
+package_path.write_text(json.dumps(package, indent=4) + "\n", encoding="utf-8")
 gulp = gulp_path.read_text(encoding="utf-8")
-gulp = "\\n".join(line for line in gulp.splitlines() if
+gulp = "\n".join(line for line in gulp.splitlines() if
     "import htmlmin from 'gulp-htmlmin';" not in line and
-    "import sourcemaps from 'gulp-sourcemaps';" not in line) + "\\n"
-gulp = gulp.replace("    .pipe(gulpif(!isProduction, sourcemaps.init()))\\n", "")
-gulp = gulp.replace("    stream = stream.pipe(sourcemaps.write());\\n", "")
-html_start = "  if (isProduction) {\\n    // Use htmlmin to minify the content"
-html_end = "\\n  // Write the processed HTML file"
+    "import sourcemaps from 'gulp-sourcemaps';" not in line) + "\n"
+gulp = gulp.replace("    .pipe(gulpif(!isProduction, sourcemaps.init()))\n", "")
+gulp = gulp.replace("    stream = stream.pipe(sourcemaps.write());\n", "")
+html_start = "  if (isProduction) {\n    // Use htmlmin to minify the content"
+html_end = "\n  // Write the processed HTML file"
 if html_start in gulp:
     block_start = gulp.index(html_start)
     block_end = gulp.index(html_end, block_start)
-    gulp = gulp[:block_start] + "  // HTML whitespace is preserved; JavaScript and CSS are minified separately.\\n" + gulp[block_end:]
+    gulp = gulp[:block_start] + "  // HTML whitespace is preserved; JavaScript and CSS are minified separately.\n" + gulp[block_end:]
 for forbidden in ("htmlmin from 'gulp-htmlmin'", "sourcemaps from 'gulp-sourcemaps'", "sourcemaps.init()", "sourcemaps.write()", "html-minifier-terser"):
     if forbidden in gulp:
         raise SystemExit("Removed build dependency is still referenced: " + forbidden)
