@@ -15,7 +15,8 @@ data class DualSenseStickSample(
 ) {
     companion object {
         fun fromUsbReport(report: ByteArray, length: Int = report.size, capturedAtNanos: Long = 0L): DualSenseStickSample? {
-            if (length < 5 || (report[0].toInt() and 0xff) != 0x01) return null
+            // Validate both the caller-reported byte count and the backing buffer before indexing.
+            if (report.size < 5 || length < 5 || length > report.size || (report[0].toInt() and 0xff) != 0x01) return null
             return DualSenseStickSample(
                 leftX = report[1].toInt() and 0xff,
                 leftY = report[2].toInt() and 0xff,
