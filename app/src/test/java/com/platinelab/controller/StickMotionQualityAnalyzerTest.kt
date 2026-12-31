@@ -187,6 +187,15 @@ class StickMotionQualityAnalyzerTest {
         assertEquals(StickMotionQualityAnalyzer.MovementBand.INSUFFICIENT_TIMING, axis.band)
     }
 
+    @Test fun movementProtocolRejectsUniformlyDelayedHostReports() {
+        val data = timedMovement((0 until 100).map { if (it < 50) 128 else 220 }, intervalMs = 1_000L)
+        val result = StickMotionQualityAnalyzer.analyzeMovementProtocol(data)!!
+        val axis = result.axes.getValue("LX")
+        assertEquals(99, result.timedIntervalCount)
+        assertEquals(0, axis.validIntervalCount)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.INSUFFICIENT_TIMING, axis.band)
+    }
+
     @Test fun movementProtocolRequiresEnoughValidTimestampsForRateBands() {
         val data = (0 until 100).map { index ->
             DualSenseStickSample(100 + index, 128, 128, 128, 0L)
