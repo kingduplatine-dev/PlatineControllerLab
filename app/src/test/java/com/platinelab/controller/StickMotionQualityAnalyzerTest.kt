@@ -150,6 +150,23 @@ class StickMotionQualityAnalyzerTest {
         assertTrue(axis.abruptChangeCount >= 1)
     }
 
+    @Test fun movementProtocolExcludesLongHostGapsFromMovementRateInference() {
+        val data = (0 until 100).map { index ->
+            val elapsedMs = (index + 1) * 10L + if (index >= 50) 500L else 0L
+            val value = if (index < 50) 128 else 220
+            DualSenseStickSample(
+                leftX = value, leftY = 128, rightX = 128, rightY = 128,
+                capturedAtNanos = elapsedMs * 1_000_000L
+            )
+        }
+        val result = StickMotionQualityAnalyzer.analyzeMovementProtocol(data)!!
+        val axis = result.axes.getValue("LX")
+        assertEquals(99, result.timedIntervalCount)
+        assertEquals(98, axis.validIntervalCount)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.STATIONARY, axis.band)
+        assertEquals(0.0, axis.medianUnitsPerSecond, 0.0)
+    }
+
     @Test fun movementProtocolRequiresEnoughValidTimestampsForRateBands() {
         val data = (0 until 100).map { index ->
             DualSenseStickSample(100 + index, 128, 128, 128, 0L)
