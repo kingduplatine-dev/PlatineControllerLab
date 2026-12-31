@@ -154,7 +154,43 @@ new = """  async next() {
   }"""
 if source.count(old) != 1:
     raise SystemExit("Could not find unique calibration next() implementation")
-path.write_text(source.replace(old, new, 1), encoding="utf-8")
+source = source.replace(old, new, 1)
+
+# The upstream DS5 methods report protocol failures as {ok:false,error}
+# instead of throwing. Convert those failures into exceptions so next()
+# stops the generator instead of silently advancing to the next sample.
+old_helpers = """  async _multiCalibSticksBegin() {
+    await this.controller.calibrateSticksBegin();
+  }
+
+  async _multiCalibSticksEnd() {
+    await this.controller.calibrateSticksEnd();
+  }
+
+  async _multiCalibSticksSample() {
+    await this.controller.calibrateSticksSample();
+  }"""
+new_helpers = """  async _multiCalibSticksBegin() {
+    const result = await this.controller.calibrateSticksBegin();
+    if (!result?.ok) throw result?.error || new Error("Stick center calibration begin was not acknowledged");
+    return result;
+  }
+
+  async _multiCalibSticksEnd() {
+    const result = await this.controller.calibrateSticksEnd();
+    if (!result?.ok) throw result?.error || new Error("Stick center calibration end was not acknowledged");
+    return result;
+  }
+
+  async _multiCalibSticksSample() {
+    const result = await this.controller.calibrateSticksSample();
+    if (!result?.ok) throw result?.error || new Error("Stick center calibration sample was not acknowledged");
+    return result;
+  }"""
+if source.count(old_helpers) != 1:
+    raise SystemExit("Could not find unique center calibration helper methods")
+source = source.replace(old_helpers, new_helpers, 1)
+path.write_text(source, encoding="utf-8")
 PYMODAL
 
 # Serialize each calibration SET_REPORT/GET_REPORT pair on the dedicated 0x82/0x83 channel.
