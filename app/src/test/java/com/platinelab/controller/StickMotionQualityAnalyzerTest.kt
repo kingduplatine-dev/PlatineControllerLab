@@ -196,6 +196,22 @@ class StickMotionQualityAnalyzerTest {
         assertEquals(StickMotionQualityAnalyzer.MovementBand.INSUFFICIENT_TIMING, axis.band)
     }
 
+    @Test fun movementProtocolAcceptsIntervalsAtAbsoluteTimingCeiling() {
+        val data = timedMovement((0 until 100).map { 128 }, intervalMs = 250L)
+        val axis = StickMotionQualityAnalyzer.analyzeMovementProtocol(data)!!
+            .axes.getValue("LX")
+        assertEquals(99, axis.validIntervalCount)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.STATIONARY, axis.band)
+    }
+
+    @Test fun movementProtocolRejectsIntervalsJustAboveAbsoluteTimingCeiling() {
+        val data = timedMovement((0 until 100).map { 128 }, intervalMs = 251L)
+        val axis = StickMotionQualityAnalyzer.analyzeMovementProtocol(data)!!
+            .axes.getValue("LX")
+        assertEquals(0, axis.validIntervalCount)
+        assertEquals(StickMotionQualityAnalyzer.MovementBand.INSUFFICIENT_TIMING, axis.band)
+    }
+
     @Test fun movementProtocolRequiresEnoughValidTimestampsForRateBands() {
         val data = (0 until 100).map { index ->
             DualSenseStickSample(100 + index, 128, 128, 128, 0L)
