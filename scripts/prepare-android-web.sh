@@ -139,7 +139,18 @@ new = """  async next() {
       this.calibrationFailed = true;
       await this._hideSpinner();
       $("#calibNext").prop("disabled", true);
-      const detail = error?.cause?.message || error?.message || "Unknown calibration error";
+      const detail = error?.cause?.message || error?.message || String(error || "Unknown calibration error");
+      let usbDiagnostics = null;
+      try {
+        if (typeof window.AndroidHidBridge?.getDiagnostics === "function") {
+          usbDiagnostics = JSON.parse(window.AndroidHidBridge.getDiagnostics() || "null");
+        }
+      } catch (diagnosticError) {
+        usbDiagnostics = { diagnosticReadError: diagnosticError?.message || String(diagnosticError) };
+      }
+      const diagnosticText = usbDiagnostics
+        ? " | USB diagnostics: " + JSON.stringify(usbDiagnostics)
+        : "";
       let panel = document.getElementById("platine-calibration-error");
       if (!panel) {
         panel = document.createElement("div");
@@ -148,7 +159,7 @@ new = """  async next() {
         panel.setAttribute("role", "alert");
         document.querySelector("#calibCenterModal .modal-body")?.appendChild(panel);
       }
-      panel.textContent = "توقفت المعايرة لحماية اليد. لم تكتمل العملية. لا تعاود المحاولة قبل فحص الاتصال. التفاصيل: " + detail;
+      panel.textContent = "توقفت المعايرة لحماية اليد. لم تكتمل العملية. لا تعاود المحاولة قبل فحص الاتصال. التفاصيل: " + detail + diagnosticText;
       console.error("Stick center calibration stopped safely:", error);
     }
   }"""
