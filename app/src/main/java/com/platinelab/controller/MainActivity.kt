@@ -163,6 +163,21 @@ class MainActivity : Activity() {
                 panel.innerHTML = '<div style="font-size:17px;font-weight:800;margin-bottom:8px">تشخيص العصا الذكي</div><div>اختبار الثبات: اترك العصوين دون لمس 5 ثوانٍ.</div><button id="platine-stick-start">اختبار الثبات</button><button id="platine-stick-repeatability">تحليل تكرار الانحراف</button><button id="platine-stick-save-baseline">حفظ خط الأساس قبل المعايرة</button><button id="platine-stick-compare-baseline">مقارنة مع خط الأساس</button><div style="margin-top:8px">اختبار الحركة (8 ثوانٍ): أول ثانية اترك العصوين دون لمس، ثم 3 ثوانٍ دوائر كاملة ببطء، وآخر 4 ثوانٍ دوائر أسرع بسلاسة دون نفض مفاجئ.</div><button id="platine-stick-motion">اختبار مدى الحركة</button><button id="platine-stick-motion-save">حفظ خط أساس الحركة قبل المعايرة</button><button id="platine-stick-motion-replace">استبدال خط الأساس المحفوظ</button><button id="platine-stick-motion-compare">مقارنة الحركة بعد المعايرة</button><div style="margin-top:6px">الترتيب الصحيح: احفظ خط الأساس، نفّذ المعايرة، ثم أعد اختبار الحركة كاملًا قبل المقارنة. لا تكفي إعادة فتح اللوحة.</div><div style="margin-top:10px">اختبار رجوع المركز: سجّل خط الأساس، ثم حرّك العصا اليسرى واتركها تعود، وبعدها سجّل الرجوع.</div><button id="platine-stick-return-start">ابدأ اختبار الرجوع</button><button id="platine-stick-return-finish" disabled>سجّل الرجوع بعد الحركة</button><button id="platine-stick-close">إغلاق</button><pre id="platine-stick-result">جاهز للاختبار بعد توصيل اليد.</pre>';
                 document.body.appendChild(panel);
                 panel.querySelector('#platine-stick-close').onclick = () => panel.remove();
+                const exportButton = document.createElement('button');
+                exportButton.id = 'platine-export-usb-report';
+                exportButton.textContent = 'نسخ تقرير USB الكامل';
+                exportButton.style.background = '#087f5b';
+                panel.insertBefore(exportButton, panel.querySelector('#platine-stick-result'));
+                exportButton.addEventListener('click', function () {
+                  const result = panel.querySelector('#platine-stick-result');
+                  try {
+                    const copied = window.AndroidHidBridge.copyDiagnosticsToClipboard();
+                    if (!copied) throw new Error('تعذر الوصول إلى الحافظة');
+                    result.textContent = 'تم نسخ تقرير USB الكامل إلى الحافظة. التقرير محلي ولا يُرسل إلى أي خادم. يمكنك لصقه هنا في المحادثة.';
+                  } catch (error) {
+                    result.textContent = 'تعذر تصدير التقرير: ' + error.message;
+                  }
+                });
 
                 panel.querySelector('#platine-stick-repeatability').onclick = function () {
                   const result = panel.querySelector('#platine-stick-result');
