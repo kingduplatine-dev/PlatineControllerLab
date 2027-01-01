@@ -58,8 +58,9 @@ class AndroidHidBridge(
     @Volatile private var lastRecordedTransientCaptureAtEpochMs: Long = 0L
 
     private fun traceFeature(entry: String) {
-        featureTrace.add(entry)
-        while (featureTrace.size > 30) featureTrace.removeAt(0)
+        val stamped = "${java.time.Instant.now()} | $entry"
+        featureTrace.add(stamped)
+        while (featureTrace.size > 100) featureTrace.removeAt(0)
     }
     @Volatile private var selectedInterfaceInfo = "Not opened"
     @Volatile private var featureReportLengths: Map<Int, Int> = emptyMap()
@@ -1187,13 +1188,54 @@ class AndroidHidBridge(
     }.toString()
 
     @JavascriptInterface
-    fun getDiagnostics(): String = JSONObject().apply {
-        put("lastFeatureRead", lastFeatureRead)
-        put("lastFeatureWrite", lastFeatureWrite)
-        put("featureTrace", org.json.JSONArray(featureTrace.toList()))
-        put("interface", selectedInterfaceInfo)
-        put("usbPermission", pendingDevice?.let { usbManager.hasPermission(it) } ?: false)
-    }.toString()
+    fun getDiagnostics(): String {
+        val device = pendingDevice ?: findSupportedDevice()
+        val samples = synchronized(stickSamples) { stickSamples.toList() }
+        val sampleJson = JSONArray()
+        samples.takeLast(200).forEach { sample ->
+            sampleJson.put(JSONObject().apply {
+                put("lx", sample.leftX)
+                put("ly", sample.leftY)
+                put("rx", sample.rightX)
+                put("ry", sample.rightY)
+            })
+        }
+        return JSONObject().apply {
+            put("schemaVersion", 1)
+            put("capturedAt", java.time.Instant.now().toString())
+            put("app", JSONObject().apply {
+                put("package", activity.packageName)
+                put("androidRelease", Build.VERSION.RELEASE)
+                put("sdkInt", Build.VERSION.SDK_INT)
+            })
+            put("controller", JSONObject().apply {
+                put("connected", connection != null && activeInterface != null)
+                put("vendorId", device?.vendorId ?: JSONObject.NULL)
+                put("productId", device?.productId ?: JSONObject.NULL)
+                put("productName", device?.productName ?: JSONObject.NULL)
+                put("usbPermission", device?.let { usbManager.hasPermission(it) } ?: false)
+            })
+            put("interface", selectedInterfaceInfo)
+            put("polling", polling.get())
+            put("featureReportLengths", JSONObject().apply {
+                featureReportLengths.toSortedMap().forEach { (id, length) -> put("0x" + id.toString(16), length) }
+            })
+            put("lastFeatureRead", lastFeatureRead)
+            put("lastFeatureWrite", lastFeatureWrite)
+            put("featureTrace", JSONArray(featureTrace.toList()))
+            put("stickSampleCountInMemory", samples.size)
+            put("stickSamplesLast200", sampleJson)
+            put("captureActive", stickDiagnosticActive)
+            put("motionCaptureActive", stickMotionDiagnosticActive)
+        }.toString()
+    }
+
+    @JavascriptInterface
+    fun copyDiagnosticsToClipboard(): Boolean = runCatching {
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Platine USB diagnostics", getDiagnostics()))
+        true
+    }.getOrDefault(false)
 
     @JavascriptInterface
     fun sendFeatureReport(reportId: Int, payloadBase64: String): Boolean {
