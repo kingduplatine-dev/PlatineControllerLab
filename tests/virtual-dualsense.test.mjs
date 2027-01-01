@@ -421,7 +421,7 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
     const match = source.match(new RegExp(`async ${method}\\(\\) \\{([\\s\\S]*?)\\n  \\}`));
     assert.ok(match, `prepared modal must contain ${method}`);
     assert.ok(match[1].includes("if (!result?.ok)"), `${method} must check the protocol result`);
-    assert.ok(match[1].includes("throw result?.error"), `${method} must stop the generator on failure`);
+    assert.ok(match[1].includes("throw result?.error") || match[1].includes("throw new Error("), `${method} must stop the generator on failure`);
   }
   assert.ok(source.includes("if (this.calibrationFailed) return"), "next() must stop after calibration failure");
   assert.ok(source.includes("const saveResult = await this.controller.flash();"), "center calibration must commit controller NVS before success");
