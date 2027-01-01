@@ -274,7 +274,34 @@ anchor = "  async calibrateSticksBegin() {"
 helper = """  async calibrationExchange(payload) {
     const result = (this.calibrationChannel ?? Promise.resolve()).then(async () => {
       await this.sendFeatureReport(0x82, payload);
-      return await this.receiveFeatureReport(0x83);
+      const data = await this.receiveFeatureReport(0x83);
+      const command = payload.join(",");
+      const stages = {
+        "1,1,1": ["center-begin", 0x83010101],
+        "3,1,1": ["center-sample", 0x83010101],
+        "2,1,1": ["center-end", 0x83010102],
+        "1,1,2": ["range-begin", 0x83010201],
+        "2,1,2": ["range-end", 0x83010202]
+      };
+      const [stage, expected] = stages[command] || ["unknown", null];
+      const actual = data.byteLength >= 4 ? data.getUint32(0, false) : null;
+      const bytes = Array.from(
+        new Uint8Array(data.buffer, data.byteOffset, Math.min(data.byteLength, 16))
+      ).map(value => value.toString(16).padStart(2, "0")).join(" ");
+      console.info("[Platine calibration ACK]", JSON.stringify({
+        stage, expected: expected === null ? null : "0x" + expected.toString(16),
+        actual: actual === null ? null : "0x" + actual.toString(16),
+        byteLength: data.byteLength, bytes
+      }));
+      try {
+        window.AndroidHidBridge?.recordCalibrationAck?.(
+          stage,
+          expected === null ? "" : "0x" + expected.toString(16),
+          actual === null ? "" : "0x" + actual.toString(16),
+          bytes
+        );
+      } catch (_) {}
+      return data;
     });
     this.calibrationChannel = result.catch(() => {});
     return result;
