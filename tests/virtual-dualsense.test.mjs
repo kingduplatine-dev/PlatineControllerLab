@@ -426,8 +426,6 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
   assert.ok(guard, "prepared modal must contain the shared calibration command guard");
   assert.ok(guard[0].includes("if (result.ok !== true)"), "shared guard must reject unacknowledged protocol results");
   assert.ok(guard[0].includes("throw new Error("), "shared guard must stop the generator on protocol failure");
-  for (const method of ["_multiCalibSticksBegin", "_multiCalibSticksSample", "_multiCalibSticksEnd"]) {
-  }
   assert.ok(source.includes("if (this.calibrationFailed) return"), "next() must stop after calibration failure");
   assert.ok(source.includes("const saveResult = await this.controller.flash();"), "center calibration must commit controller NVS before success");
   assert.ok(source.includes("if (!saveResult?.success)"), "failed persistent save must stop calibration completion");
