@@ -420,8 +420,13 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
   for (const method of ["_multiCalibSticksBegin", "_multiCalibSticksSample", "_multiCalibSticksEnd"]) {
     const match = source.match(new RegExp(`async ${method}\\(\\) \\{([\\s\\S]*?)\\n  \\}`));
     assert.ok(match, `prepared modal must contain ${method}`);
-    assert.ok(match[1].includes("if (!result?.ok)"), `${method} must check the protocol result`);
-    assert.ok(match[1].includes("throw result?.error") || match[1].includes("throw new Error("), `${method} must stop the generator on failure`);
+    assert.ok(match[1].includes("return this._runCenterCalibrationCommand("), `${method} must use the shared protocol-result guard`);
+  }
+  const guard = source.match(/async _runCenterCalibrationCommand\\([\\s\\S]*?\\n  \\}/);
+  assert.ok(guard, "prepared modal must contain the shared calibration command guard");
+  assert.ok(guard[0].includes("if (result.ok !== true)"), "shared guard must reject unacknowledged protocol results");
+  assert.ok(guard[0].includes("throw new Error("), "shared guard must stop the generator on protocol failure");
+  for (const method of ["_multiCalibSticksBegin", "_multiCalibSticksSample", "_multiCalibSticksEnd"]) {
   }
   assert.ok(source.includes("if (this.calibrationFailed) return"), "next() must stop after calibration failure");
   assert.ok(source.includes("const saveResult = await this.controller.flash();"), "center calibration must commit controller NVS before success");
