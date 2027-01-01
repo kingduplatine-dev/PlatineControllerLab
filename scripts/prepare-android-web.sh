@@ -522,6 +522,224 @@ if anchor not in s:
 s = s.replace(anchor, methods + anchor, 1)
 p.write_text(s, encoding="utf-8")
 PYBACKUP
+# Add a monotonically increasing raw-input sequence for trustworthy live sampling.
+python3 - "$WORK_DIR/js/controller-manager.js" <<'PYSEQ'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+needle = "    this.lastRawInput = data;\n"
+replacement = needle + "    this.lastRawInputSequence = (this.lastRawInputSequence || 0) + 1;\n"
+if s.count(needle) != 1:
+    raise SystemExit("Could not locate unique raw input capture point")
+p.write_text(s.replace(needle, replacement, 1), encoding="utf-8")
+PYSEQ
+
+# Add evidence-based automatic center correction. It uses raw HID bytes, robust
+# medians and a reversible local sensitivity probe; noisy axes are never offset-tuned.
+python3 - "$WORK_DIR/js/modals/finetune-modal.js" <<'PYAUTO'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+needle = "    await this._installFineTuneBackup(data);\n"
+replacement = needle + "    await this._installAutoCenterCalibration();\n"
+if s.count(needle) != 1:
+    raise SystemExit("Could not locate fine-tune initialization hook")
+s = s.replace(needle, replacement, 1)
+
+anchor = "  _initEventListeners() {\n"
+methods = r'''  async _installAutoCenterCalibration() {
+    const body = document.querySelector("#finetuneModal .modal-body");
+    if (!body || document.getElementById("platine-auto-center-panel")) return;
+    const panel = document.createElement("section");
+    panel.id = "platine-auto-center-panel";
+    panel.className = "alert alert-secondary mt-3";
+    panel.innerHTML = '<div style="font-weight:700;margin-bottom:6px">التصحيح الذكي لمركز العصوين</div><div style="font-size:12px;margin-bottom:9px">يقيس بيانات USB الخام، ويصحح الانحراف الثابت فقط. إذا رصد اهتزازًا أو حركة أثناء القياس فلن يغيّر ذلك المحور.</div><button type="button" class="btn btn-primary" id="platine-auto-center-start">قياس وتصحيح المركز تلقائيًا</button><div id="platine-auto-center-status" style="margin-top:8px;font-size:12px" aria-live="polite">اترك العصوين دون لمس أثناء العملية.</div>';
+    body.appendChild(panel);
+    const button = document.getElementById("platine-auto-center-start");
+    const status = document.getElementById("platine-auto-center-status");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const result = await this._runAutoCenterCalibration(message => { status.textContent = message; });
+        status.textContent = result.message;
+      } catch (error) {
+        status.textContent = "توقف التصحيح بأمان: " + (error?.message || String(error));
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  async _sampleRawCenterAxis(byte, count = 31) {
+    const values = [];
+    let lastSequence = this.controller.lastRawInputSequence || 0;
+    const deadline = Date.now() + 3500;
+    while (values.length < count && Date.now() < deadline) {
+      const sequence = this.controller.lastRawInputSequence || 0;
+      const report = this.controller.lastRawInput;
+      if (sequence > lastSequence && report && typeof report.getUint8 === "function" &&
+          report.byteLength >= 4) {
+        lastSequence = sequence;
+        values.push(report.getUint8(byte));
+      }
+      await new Promise(resolve => setTimeout(resolve, 4));
+    }
+    if (values.length < Math.ceil(count * 0.8)) {
+      throw new Error("لم تصل تقارير USB خام كافية لقياس المحور بأمان.");
+    }
+    const sorted = [...values].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const spread = sorted[sorted.length - 1] - sorted[0];
+    return { median, spread, count: values.length };
+  }
+
+  async _runAutoCenterCalibration(report) {
+    if (!this.controller?.isConnected?.()) throw new Error("اليد غير متصلة.");
+    const current = await this._readFinetuneData();
+    if (!Array.isArray(current) || current.length !== 12 ||
+        current.some(value => !Number.isInteger(value) || value < 0 || value > 65535)) {
+      throw new Error("تعذر قراءة قيم المعايرة الأصلية بشكل صحيح.");
+    }
+    const original = [...current];
+    let working = [...current];
+    const inputConfig = this.controller.currentController?.getInputConfig?.();
+    const bytes = inputConfig?.stickBytes || { lx: 0, ly: 1, rx: 2, ry: 3 };
+    const axes = [
+      { suffix: "LX", index: 8, byte: bytes.lx ?? 0 },
+      { suffix: "LY", index: 9, byte: bytes.ly ?? 1 },
+      { suffix: "RX", index: 10, byte: bytes.rx ?? 2 },
+      { suffix: "RY", index: 11, byte: bytes.ry ?? 3 }
+    ];
+    const reportText = typeof report === "function" ? report : () => {};
+    const results = [];
+    let changed = false;
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const writeAndSettle = async values => {
+      await this._writeFinetuneData(values);
+      await wait(120);
+    };
+    try {
+      for (const axis of axes) {
+        reportText("قياس " + axis.suffix + " — اترك العصوين دون لمس...");
+        const baseline = await this._sampleRawCenterAxis(axis.byte);
+        if (baseline.spread > 2) {
+          results.push(axis.suffix + ": اهتزاز/عدم استقرار (" + baseline.spread + " درجات خام)، لم يتم التعديل");
+          continue;
+        }
+        let measured = baseline.median;
+        let error = 127.5 - measured;
+        if (Math.abs(error) <= 0.5) {
+          results.push(axis.suffix + ": المركز مضبوط");
+          continue;
+        }
+
+        // Probe the local response of this exact center parameter. Every probe is
+        // restored before proceeding; no guessed direction or fixed offset is used.
+        let slope = null;
+        for (const probeStep of [256, 1024, 2048]) {
+          const probe = [...working];
+          const direction = probe[axis.index] <= 65535 - probeStep ? 1 : -1;
+          probe[axis.index] += direction * probeStep;
+          await writeAndSettle(probe);
+          const probeSample = await this._sampleRawCenterAxis(axis.byte);
+          await writeAndSettle(working);
+          if (probeSample.spread > 2 || Math.abs(probeSample.median - measured) > 8) continue;
+          const observed = probeSample.median - measured;
+          if (Math.abs(observed) >= 0.5) {
+            slope = observed / (direction * probeStep);
+            break;
+          }
+        }
+        if (!Number.isFinite(slope) || Math.abs(slope) < 0.00001) {
+          results.push(axis.suffix + ": لم تثبت استجابة آمنة لقيمة المركز؛ لم يتم التعديل");
+          continue;
+        }
+
+        let axisValue = working[axis.index];
+        let bestError = Math.abs(error);
+        let accepted = false;
+        for (let iteration = 0; iteration < 6; iteration++) {
+          let correction = Math.round(error / slope);
+          correction = Math.max(-8192, Math.min(8192, correction));
+          if (Math.abs(correction) < 1) break;
+          const candidateValue = Math.max(0, Math.min(65535, axisValue + correction));
+          if (candidateValue === axisValue) break;
+          const candidate = [...working];
+          candidate[axis.index] = candidateValue;
+          await writeAndSettle(candidate);
+          const sample = await this._sampleRawCenterAxis(axis.byte);
+          if (sample.spread > 2) {
+            await writeAndSettle(working);
+            results.push(axis.suffix + ": ظهرت حركة/ذبذبة أثناء التصحيح؛ أُعيدت آخر قيمة مستقرة");
+            break;
+          }
+          const nextError = 127.5 - sample.median;
+          if (Math.abs(nextError) + 0.01 < bestError) {
+            const deltaParameter = candidateValue - axisValue;
+            const deltaRaw = sample.median - measured;
+            if (deltaParameter !== 0 && deltaRaw !== 0) slope = deltaRaw / deltaParameter;
+            working = candidate;
+            axisValue = candidateValue;
+            measured = sample.median;
+            error = nextError;
+            bestError = Math.abs(nextError);
+            accepted = true;
+            changed = true;
+            if (bestError <= 0.5) break;
+          } else {
+            await writeAndSettle(working);
+            // A local correction that did not improve is not safe to keep.
+            break;
+          }
+        }
+        results.push(axis.suffix + ": " + measured + " (الهدف 127.5)" +
+          (accepted ? " — تم تحسين المركز" : " — لم يثبت تحسن"));
+      }
+
+      // Read back all 12 values; never claim a correction that did not stick in RAM.
+      const verified = await this._readFinetuneData();
+      if (!Array.isArray(verified) || verified.length !== 12 ||
+          verified.some((value, index) => value !== working[index])) {
+        await this._writeFinetuneData(original);
+        throw new Error("قراءة التحقق لم تطابق القيم؛ أُعيدت القيم الأصلية.");
+      }
+      if (changed) {
+        this._initializeFinetuneInputs(verified);
+        this.controller.setHasChangesToWrite?.(true);
+        this.refresh_finetune_sticks();
+      }
+      const summary = results.join(" | ");
+      return {
+        changed,
+        message: (changed
+          ? "اكتمل التصحيح المبدئي والتحقق من قيم الذاكرة. اضغط زر حفظ التغييرات المعتاد لتثبيتها في اليد. "
+          : "لم تُغيّر أي قيمة؛ القياسات لا تبرر تعديلًا آمنًا. ") + summary
+      };
+    } catch (error) {
+      // Roll back any partially applied automatic adjustments on an unexpected failure.
+      try {
+        await this._writeFinetuneData(original);
+        const rollback = await this._readFinetuneData();
+        if (!Array.isArray(rollback) || rollback.some((value, index) => value !== original[index])) {
+          throw new Error("تعذر التحقق من استعادة القيم الأصلية.");
+        }
+        this._initializeFinetuneInputs(rollback);
+      } catch (rollbackError) {
+        throw new Error((error?.message || String(error)) + " — تحذير: " +
+          (rollbackError?.message || String(rollbackError)));
+      }
+      throw error;
+    }
+  }
+
+'''
+if s.count(anchor) != 1:
+    raise SystemExit("Could not locate unique Finetune event initialization point")
+s = s.replace(anchor, methods + anchor, 1)
+p.write_text(s, encoding="utf-8")
+PYAUTO
 python3 - "$WORK_DIR/index.html" <<'PY'
 from pathlib import Path
 import sys
