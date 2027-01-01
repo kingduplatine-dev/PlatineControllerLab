@@ -195,7 +195,8 @@ new_helpers = """  async _runCenterCalibrationCommand(methodName, stage) {
 
     // Clear any prior result so a stale ACK can never authorize this stage.
     try { window.__platineLastCalibrationAck = null; } catch (_) {}
-    if (controller) controller.lastCalibrationAck = null;
+    // Reset only the cross-adapter channel. Do not write to controller instances:
+    // some Android adapters expose a read-only/frozen proxy around the real controller.
 
     let result;
     try {
