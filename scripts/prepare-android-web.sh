@@ -193,6 +193,10 @@ new_helpers = """  async _runCenterCalibrationCommand(methodName, stage) {
       );
     }
 
+    // Clear any prior result so a stale ACK can never authorize this stage.
+    try { window.__platineLastCalibrationAck = null; } catch (_) {}
+    if (controller) controller.lastCalibrationAck = null;
+
     let result;
     try {
       result = await method.call(controller);
@@ -217,7 +221,8 @@ new_helpers = """  async _runCenterCalibrationCommand(methodName, stage) {
       // Some wrapped/minified controller adapters discard the method return value.
       // Accept that case only when this exact command produced its own verified ACK.
       const expectedStage = "center-" + stage;
-      const ack = controller?.lastCalibrationAck;
+      const ack = controller?.lastCalibrationAck ||
+        window.__platineLastCalibrationAck;
       if (ack?.stage !== expectedStage || ack.acknowledged !== true ||
           !Number.isFinite(ack.at) || Date.now() - ack.at > 5000) {
         throw new Error(
@@ -299,6 +304,9 @@ helper = """  async calibrationExchange(payload) {
       const actual = data.byteLength >= 4 ? data.getUint32(0, false) : null;
       const acknowledged = expected !== null && actual === expected;
       this.lastCalibrationAck = { stage, expected, actual, acknowledged, at: Date.now() };
+      // Publish the protocol result outside the controller instance as some
+      // browser adapters proxy methods but do not expose instance properties.
+      window.__platineLastCalibrationAck = this.lastCalibrationAck;
       const bytes = Array.from(
         new Uint8Array(data.buffer, data.byteOffset, Math.min(data.byteLength, 16))
       ).map(value => value.toString(16).padStart(2, "0")).join(" ");
