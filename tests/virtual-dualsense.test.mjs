@@ -355,8 +355,14 @@ test("original DS5Controller class runs calibration and NVS save against Virtual
   };
   const controller = new DS5Controller(device);
   assert.deepEqual(await controller.calibrateSticksBegin(), { ok: true });
+  assert.equal(globalThis.window.__platineLastCalibrationAck?.stage, "center-begin");
+  assert.equal(globalThis.window.__platineLastCalibrationAck?.acknowledged, true);
   assert.deepEqual(await controller.calibrateSticksSample(), { ok: true });
+  assert.equal(globalThis.window.__platineLastCalibrationAck?.stage, "center-sample");
+  assert.equal(globalThis.window.__platineLastCalibrationAck?.acknowledged, true);
   assert.deepEqual(await controller.calibrateSticksEnd(), { ok: true });
+  assert.equal(globalThis.window.__platineLastCalibrationAck?.stage, "center-end");
+  assert.equal(globalThis.window.__platineLastCalibrationAck?.acknowledged, true);
   assert.deepEqual(await controller.calibrateRangeBegin(), { ok: true });
   assert.deepEqual(await controller.calibrateRangeEnd(), { ok: true });
   assert.equal((await controller.queryNvStatus()).status, "locked");
@@ -425,6 +431,8 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
   const guard = source.match(/async _runCenterCalibrationCommand\([\s\S]*?\n  \}/);
   assert.ok(guard, "prepared modal must contain the shared calibration command guard");
   assert.ok(guard[0].includes("if (result.ok !== true)"), "shared guard must reject unacknowledged protocol results");
+  assert.ok(guard[0].includes("window.__platineLastCalibrationAck"), "shared guard must read the ACK published across adapter boundaries");
+  assert.ok(guard[0].includes("window.__platineLastCalibrationAck = null"), "shared guard must clear stale ACK state before each command");
   assert.ok(guard[0].includes("throw new Error("), "shared guard must stop the generator on protocol failure");
   assert.ok(source.includes("if (this.calibrationFailed) return"), "next() must stop after calibration failure");
   assert.ok(source.includes("const saveResult = await this.controller.flash();"), "center calibration must commit controller NVS before success");
