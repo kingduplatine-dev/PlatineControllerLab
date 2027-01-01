@@ -422,7 +422,7 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
     assert.ok(match, `prepared modal must contain ${method}`);
     assert.ok(match[1].includes("return this._runCenterCalibrationCommand("), `${method} must use the shared protocol-result guard`);
   }
-  const guard = source.match(/async _runCenterCalibrationCommand\\([\\s\\S]*?\\n  \\}/);
+  const guard = source.match(/async _runCenterCalibrationCommand\([\s\S]*?\n  \}/);
   assert.ok(guard, "prepared modal must contain the shared calibration command guard");
   assert.ok(guard[0].includes("if (result.ok !== true)"), "shared guard must reject unacknowledged protocol results");
   assert.ok(guard[0].includes("throw new Error("), "shared guard must stop the generator on protocol failure");
