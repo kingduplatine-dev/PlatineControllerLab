@@ -214,10 +214,22 @@ new_helpers = """  async _runCenterCalibrationCommand(methodName, stage) {
     }));
 
     if (result === undefined || result === null) {
-      throw new Error(
-        "Center calibration " + stage + " returned " + result +
-        "; controller=" + controllerType + "; method=" + methodName
-      );
+      // Some wrapped/minified controller adapters discard the method return value.
+      // Accept that case only when this exact command produced its own verified ACK.
+      const expectedStage = "center-" + stage;
+      const ack = controller?.lastCalibrationAck;
+      if (ack?.stage !== expectedStage || ack.acknowledged !== true ||
+          !Number.isFinite(ack.at) || Date.now() - ack.at > 5000) {
+        throw new Error(
+          "Center calibration " + stage + " returned " + result +
+          " and no matching verified ACK was recorded; controller=" +
+          controllerType + "; method=" + methodName
+        );
+      }
+      console.warn("[Platine calibration] verified ACK recovered missing wrapper return", {
+        stage, controllerType, methodName, ack
+      });
+      return { ok: true, recoveredFromVerifiedAck: true, ack };
     }
     if (result.ok !== true) {
       const detail = result.error?.stack || result.error?.message ||
@@ -285,14 +297,21 @@ helper = """  async calibrationExchange(payload) {
       };
       const [stage, expected] = stages[command] || ["unknown", null];
       const actual = data.byteLength >= 4 ? data.getUint32(0, false) : null;
+      const acknowledged = expected !== null && actual === expected;
+      this.lastCalibrationAck = { stage, expected, actual, acknowledged, at: Date.now() };
       const bytes = Array.from(
         new Uint8Array(data.buffer, data.byteOffset, Math.min(data.byteLength, 16))
       ).map(value => value.toString(16).padStart(2, "0")).join(" ");
       console.info("[Platine calibration ACK]", JSON.stringify({
         stage, expected: expected === null ? null : "0x" + expected.toString(16),
         actual: actual === null ? null : "0x" + actual.toString(16),
-        byteLength: data.byteLength, bytes
+        acknowledged, byteLength: data.byteLength, bytes
       }));
+      if (!acknowledged) {
+        throw new Error("Calibration " + stage + " ACK mismatch: expected " +
+          (expected === null ? "known command" : "0x" + expected.toString(16)) +
+          ", received " + (actual === null ? "no valid 4-byte ACK" : "0x" + actual.toString(16)));
+      }
       try {
         window.AndroidHidBridge?.recordCalibrationAck?.(
           stage,
