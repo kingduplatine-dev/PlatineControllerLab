@@ -444,7 +444,7 @@ test("center calibration recovers undefined adapter return only from a fresh mat
     process.env.UPSTREAM_DS5_CONTROLLER?.replace("controllers/ds5-controller.js", "modals/calib-center-modal.js");
   assert.ok(modalPath, "A prepared upstream calibration modal path is required");
   const source = await fs.promises.readFile(modalPath, "utf8");
-  const match = source.match(/async _runCenterCalibrationCommand\\(methodName, stage\\) \\{[\\s\\S]*?\\n  \\}/);
+  const match = source.match(/async _runCenterCalibrationCommand\(methodName, stage\) \{[\s\S]*?\n  \}/);
   assert.ok(match, "prepared modal must contain the shared calibration command guard");
   const makeGuard = new Function("window", "Date", "console", `return ({ ${match[0]} })._runCenterCalibrationCommand;`);
 
