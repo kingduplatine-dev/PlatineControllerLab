@@ -438,3 +438,37 @@ test("prepared center calibration modal stops when DS5 methods return protocol f
   assert.ok(source.includes("const saveResult = await this.controller.flash();"), "center calibration must commit controller NVS before success");
   assert.ok(source.includes("if (!saveResult?.success)"), "failed persistent save must stop calibration completion");
 });
+
+test("center calibration recovers undefined adapter return only from a fresh matching ACK", async () => {
+  const modalPath = process.env.UPSTREAM_CALIBRATION_MODAL ||
+    process.env.UPSTREAM_DS5_CONTROLLER?.replace("controllers/ds5-controller.js", "modals/calib-center-modal.js");
+  assert.ok(modalPath, "A prepared upstream calibration modal path is required");
+  const source = await fs.promises.readFile(modalPath, "utf8");
+  const match = source.match(/async _runCenterCalibrationCommand\\(methodName, stage\\) \\{[\\s\\S]*?\\n  \\}/);
+  assert.ok(match, "prepared modal must contain the shared calibration command guard");
+  const makeGuard = new Function("window", "Date", "console", `return ({ ${match[0]} })._runCenterCalibrationCommand;`);
+
+  const fakeWindow = {};
+  const fakeConsole = { info() {}, warn() {} };
+  const controller = {};
+  // Simulate a read-only adapter proxy: reading the instance property is allowed,
+  // but the method wrapper discards the upstream return value.
+  Object.defineProperty(controller, "lastCalibrationAck", { get: () => undefined });
+  controller.calibrateSticksBegin = async function () {
+    fakeWindow.__platineLastCalibrationAck = {
+      stage: "center-begin", acknowledged: true, at: Date.now()
+    };
+    return undefined;
+  };
+  const guard = makeGuard(fakeWindow, Date, fakeConsole);
+  const recovered = await guard.call({ controller }, "calibrateSticksBegin", "begin");
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.recoveredFromVerifiedAck, true);
+
+  // A stale or absent ACK must never authorize a subsequent command.
+  await assert.rejects(
+    () => guard.call({ controller: { calibrateSticksBegin: async () => undefined } },
+      "calibrateSticksBegin", "begin"),
+    /no matching verified ACK/
+  );
+});
