@@ -1188,6 +1188,18 @@ class AndroidHidBridge(
     }.toString()
 
     @JavascriptInterface
+    fun recordCalibrationAck(stage: String, expected: String, actual: String, bytes: String): Boolean {
+        val safeStage = stage.take(40).replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val safeExpected = expected.take(16)
+        val safeActual = actual.take(16)
+        val safeBytes = bytes.take(96)
+        val entry = "JS_CALIBRATION_ACK stage=$safeStage expected=$safeExpected actual=$safeActual bytes=[$safeBytes]"
+        lastFeatureRead = entry
+        traceFeature(entry)
+        return true
+    }
+
+    @JavascriptInterface
     fun getDiagnostics(): String {
         val device = pendingDevice ?: findSupportedDevice()
         val samples = synchronized(stickSamples) { stickSamples.toList() }
