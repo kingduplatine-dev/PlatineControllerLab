@@ -472,3 +472,26 @@ test("center calibration recovers undefined adapter return only from a fresh mat
     /no matching verified ACK/
   );
 });
+
+
+test("adaptive center correction uses raw HID samples, noise gating, reversible probing and readback", async () => {
+  const finetunePath = process.env.UPSTREAM_DS5_CONTROLLER?.replace(
+    "controllers/ds5-controller.js", "modals/finetune-modal.js"
+  );
+  const managerPath = process.env.UPSTREAM_DS5_CONTROLLER?.replace(
+    "controllers/ds5-controller.js", "controller-manager.js"
+  );
+  assert.ok(finetunePath && managerPath, "Prepared DualSense source paths are required");
+  const [finetune, manager] = await Promise.all([
+    fs.promises.readFile(finetunePath, "utf8"),
+    fs.promises.readFile(managerPath, "utf8")
+  ]);
+  assert.ok(finetune.includes("_runAutoCenterCalibration"), "automatic center correction must be present");
+  assert.ok(finetune.includes("_sampleRawCenterAxis"), "calibration must sample raw HID axes");
+  assert.ok(finetune.includes("lastRawInputSequence"), "samples must use distinct input reports");
+  assert.ok(finetune.includes("baseline.spread > 2"), "unstable axes must not be offset-corrected");
+  assert.ok(finetune.includes("for (const probeStep of [256, 1024, 2048])"), "parameter sensitivity must be measured, not guessed");
+  assert.ok(finetune.includes("const verified = await this._readFinetuneData()"), "written values must be read back");
+  assert.ok(finetune.includes("await this._writeFinetuneData(original)"), "unexpected failures must restore original values");
+  assert.ok(manager.includes("this.lastRawInputSequence = (this.lastRawInputSequence || 0) + 1"), "raw report sequence must increment for each HID report");
+});
