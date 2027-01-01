@@ -181,31 +181,66 @@ old_helpers = """  async _multiCalibSticksBegin() {
   async _multiCalibSticksSample() {
     await this.controller.calibrateSticksSample();
   }"""
-new_helpers = """  async _multiCalibSticksBegin() {
-    const result = await this.controller.calibrateSticksBegin();
-    if (!result?.ok) {
-      const detail = result?.error?.message || result?.error || JSON.stringify(result);
-      throw new Error("Stick center calibration begin was not acknowledged; controller result: " + detail);
+new_helpers = """  async _runCenterCalibrationCommand(methodName, stage) {
+    const controller = this.controller;
+    const method = controller && controller[methodName];
+    const controllerType = controller?.constructor?.name || typeof controller;
+    if (typeof method !== "function") {
+      throw new Error(
+        "Center calibration API mismatch at " + stage +
+        ": controller=" + controllerType +
+        ", method=" + methodName + " is " + typeof method
+      );
+    }
+
+    let result;
+    try {
+      result = await method.call(controller);
+    } catch (error) {
+      throw new Error(
+        "Center calibration " + stage + " threw: " +
+        (error?.stack || error?.message || String(error))
+      );
+    }
+
+    console.info("[Platine calibration]", JSON.stringify({
+      stage,
+      controllerType,
+      methodName,
+      resultType: typeof result,
+      resultKeys: result && typeof result === "object" ? Object.keys(result) : [],
+      ok: result?.ok,
+      error: result?.error?.message || result?.error || null
+    }));
+
+    if (result === undefined || result === null) {
+      throw new Error(
+        "Center calibration " + stage + " returned " + result +
+        "; controller=" + controllerType + "; method=" + methodName
+      );
+    }
+    if (result.ok !== true) {
+      const detail = result.error?.stack || result.error?.message ||
+        result.error || JSON.stringify(result);
+      throw new Error(
+        "Stick center calibration " + stage +
+        " was not acknowledged; controller=" + controllerType +
+        "; result=" + detail
+      );
     }
     return result;
+  }
+
+  async _multiCalibSticksBegin() {
+    return this._runCenterCalibrationCommand("calibrateSticksBegin", "begin");
   }
 
   async _multiCalibSticksEnd() {
-    const result = await this.controller.calibrateSticksEnd();
-    if (!result?.ok) {
-      const detail = result?.error?.message || result?.error || JSON.stringify(result);
-      throw new Error("Stick center calibration end was not acknowledged; controller result: " + detail);
-    }
-    return result;
+    return this._runCenterCalibrationCommand("calibrateSticksEnd", "end");
   }
 
   async _multiCalibSticksSample() {
-    const result = await this.controller.calibrateSticksSample();
-    if (!result?.ok) {
-      const detail = result?.error?.message || result?.error || JSON.stringify(result);
-      throw new Error("Stick center calibration sample was not acknowledged; controller result: " + detail);
-    }
-    return result;
+    return this._runCenterCalibrationCommand("calibrateSticksSample", "sample");
   }"""
 if source.count(old_helpers) != 1:
     raise SystemExit("Could not find unique center calibration helper methods")
