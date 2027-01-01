@@ -183,19 +183,28 @@ old_helpers = """  async _multiCalibSticksBegin() {
   }"""
 new_helpers = """  async _multiCalibSticksBegin() {
     const result = await this.controller.calibrateSticksBegin();
-    if (!result?.ok) throw result?.error || new Error("Stick center calibration begin was not acknowledged");
+    if (!result?.ok) {
+      const detail = result?.error?.message || result?.error || JSON.stringify(result);
+      throw new Error("Stick center calibration begin was not acknowledged; controller result: " + detail);
+    }
     return result;
   }
 
   async _multiCalibSticksEnd() {
     const result = await this.controller.calibrateSticksEnd();
-    if (!result?.ok) throw result?.error || new Error("Stick center calibration end was not acknowledged");
+    if (!result?.ok) {
+      const detail = result?.error?.message || result?.error || JSON.stringify(result);
+      throw new Error("Stick center calibration end was not acknowledged; controller result: " + detail);
+    }
     return result;
   }
 
   async _multiCalibSticksSample() {
     const result = await this.controller.calibrateSticksSample();
-    if (!result?.ok) throw result?.error || new Error("Stick center calibration sample was not acknowledged");
+    if (!result?.ok) {
+      const detail = result?.error?.message || result?.error || JSON.stringify(result);
+      throw new Error("Stick center calibration sample was not acknowledged; controller result: " + detail);
+    }
     return result;
   }"""
 if source.count(old_helpers) != 1:
